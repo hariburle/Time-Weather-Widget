@@ -1,124 +1,164 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Full Expanded Pixel Weather & Time Widget Layout -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_glass"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:gravity="center_vertical"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
     <!-- PRIMARY LOCATION BLOCK -->
-    <!-- Primary Header Row: City, Offset, Pollen (only primary), Refresh -->
     <LinearLayout
-        android:id="@+id/widget_top_row"
+        android:id="@+id/widget_primary_block"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_city_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="San Francisco"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_offset_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:text="Local"
-            android:textColor="#38BDF8"
-            android:textSize="11sp" />
-
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/widget_pollen_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="🌿 Pollen: Low"
-            android:textColor="#34D399"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <ImageView
-            android:id="@+id/widget_refresh_btn"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="6dp"
-            android:padding="1dp"
-            android:src="@drawable/ic_widget_refresh"
-            android:contentDescription="Refresh weather and pollen" />
-    </LinearLayout>
-
-    <!-- Primary Middle Row: Time & Temperature -->
-    <LinearLayout
-        android:id="@+id/widget_center_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
+        <!-- Primary Header Row: City with 📍 on Left | Pollen + Refresh on Right -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/widget_top_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
             <TextView
-                android:id="@+id/widget_time_text"
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_city_text"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="10:42"
+                android:layout_weight="1"
+                android:text="Frisco 📍"
                 android:textColor="#FFFFFF"
-                android:textSize="32sp"
-                android:fontFamily="sans-serif-light" />
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
 
             <TextView
-                android:id="@+id/widget_date_text"
+                android:id="@+id/widget_pollen_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Sat, Aug 15"
+                android:text="🌿 Pollen: Moderate"
+                android:textColor="#34D399"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <ImageView
+                android:id="@+id/widget_refresh_btn"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="8dp"
+                android:padding="1dp"
+                android:src="@drawable/ic_widget_refresh"
+                android:contentDescription="Refresh weather" />
+        </LinearLayout>
+
+        <!-- Primary Clock & Temperature Row -->
+        <LinearLayout
+            android:id="@+id/widget_center_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_time_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2:13 AM"
+                    android:textColor="#FFFFFF"
+                    android:textSize="32sp"
+                    android:fontFamily="sans-serif-light"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_date_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sun, Aug 16"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_temp_container"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="end">
+
+                <TextView
+                    android:id="@+id/widget_temp_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="84°F"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_condition_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Clear Sky"
+                    android:textColor="#AAFFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Primary Atmospheric Details (High/Low, Humidity, Wind, UV) -->
+        <LinearLayout
+            android:id="@+id/widget_weather_details_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_high_low_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="H: 101°  L: 79°"
                 android:textColor="#CCFFFFFF"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_temp_container"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:singleLine="true" />
 
             <TextView
-                android:id="@+id/widget_temp_text"
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_metrics_text"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="21°C"
-                android:textColor="#FFFFFF"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_condition_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Mainly Clear"
-                android:textColor="#AAFFFFFF"
-                android:textSize="11sp" />
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="💧 56%  ·  💨 9 mph  ·  UV 0"
+                android:textColor="#99FFFFFF"
+                android:textSize="11sp"
+                android:gravity="end"
+                android:singleLine="true"
+                android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- SUBTLE SEPARATOR -->
-    <View
+    <!-- SUBTLE DIVIDER -->
+    <FrameLayout
         android:id="@+id/widget_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -126,60 +166,329 @@
         android:layout_marginBottom="8dp"
         android:background="#20FFFFFF" />
 
-    <!-- SECONDARY LOCATION BLOCK -->
-    <FrameLayout
+    <!-- SECONDARY LOCATIONS BLOCK -->
+    <LinearLayout
+        android:id="@+id/widget_secondary_block"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <!-- When secondary location exists -->
+        <!-- Secondary Row 1 -->
         <LinearLayout
             android:id="@+id/widget_secondary_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:visibility="visible">
+            android:visibility="gone">
 
-            <TextView
-                android:id="@+id/widget_secondary_city_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="London"
-                android:textColor="#CCFFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_secondary_time_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="18:42"
-                android:textColor="#80FFFFFF"
-                android:textSize="13sp" />
-
-            <FrameLayout
+            <!-- Left: City Name & Time/Offset -->
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <TextView
-                android:id="@+id/widget_secondary_temp_text"
+                <TextView
+                    android:id="@+id/widget_secondary_city_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Visakhapatnam"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_time_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="12:43 PM"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <!-- Right: Temp & Condition -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="15°C"
-                android:textColor="#CCFFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical|end"
+                android:layout_marginStart="8dp">
 
-            <TextView
-                android:id="@+id/widget_secondary_condition_text"
+                <TextView
+                    android:id="@+id/widget_secondary_temp_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="93°F"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_condition_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Overcast"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Divider 2 -->
+        <FrameLayout
+            android:id="@+id/widget_secondary_divider_2"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="5dp"
+            android:background="#20FFFFFF"
+            android:visibility="gone" />
+
+        <!-- Secondary Row 2 -->
+        <LinearLayout
+            android:id="@+id/widget_secondary_container_2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <!-- Left: City Name & Time/Offset -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_secondary_city_text_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Redmond"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_time_text_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="12:13 AM"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <!-- Right: Temp & Condition -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="Overcast"
-                android:textColor="#80FFFFFF"
-                android:textSize="11sp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical|end"
+                android:layout_marginStart="8dp">
+
+                <TextView
+                    android:id="@+id/widget_secondary_temp_text_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="63°F"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_condition_text_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Mainly Clear"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Divider 3 -->
+        <FrameLayout
+            android:id="@+id/widget_secondary_divider_3"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="5dp"
+            android:background="#20FFFFFF"
+            android:visibility="gone" />
+
+        <!-- Secondary Row 3 -->
+        <LinearLayout
+            android:id="@+id/widget_secondary_container_3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <!-- Left: City Name & Time/Offset -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_secondary_city_text_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="London"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_time_text_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="8:13 AM"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <!-- Right: Temp & Condition -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical|end"
+                android:layout_marginStart="8dp">
+
+                <TextView
+                    android:id="@+id/widget_secondary_temp_text_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="68°F"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_condition_text_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Sunny"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Divider 4 -->
+        <FrameLayout
+            android:id="@+id/widget_secondary_divider_4"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="5dp"
+            android:background="#20FFFFFF"
+            android:visibility="gone" />
+
+        <!-- Secondary Row 4 -->
+        <LinearLayout
+            android:id="@+id/widget_secondary_container_4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <!-- Left: City Name & Time/Offset -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_secondary_city_text_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Tokyo"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_time_text_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="4:13 PM"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="12sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <!-- Right: Temp & Condition -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical|end"
+                android:layout_marginStart="8dp">
+
+                <TextView
+                    android:id="@+id/widget_secondary_temp_text_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="82°F"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_condition_text_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Clear"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Placeholder when secondary is missing -->
@@ -187,11 +496,11 @@
             android:id="@+id/widget_secondary_placeholder"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="+ Tap to select a secondary timezone in app"
+            android:text="+ Tap to select secondary timezones in app"
             android:textColor="#50FFFFFF"
             android:textSize="11sp"
             android:gravity="center"
             android:visibility="gone" />
-    </FrameLayout>
+    </LinearLayout>
 
 </LinearLayout>

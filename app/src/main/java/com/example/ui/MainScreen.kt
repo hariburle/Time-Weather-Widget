@@ -11,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -57,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,6 +116,25 @@ fun MainScreen(
     var showCustomizerSheet by remember { mutableStateOf(false) }
     var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Pollen & Weather, 1 = Timezone Travel
 
+    val pagerState = rememberPagerState(
+        initialPage = if (selectedCityIndex in savedCities.indices) selectedCityIndex else 0,
+        pageCount = { savedCities.size }
+    )
+
+    // Sync VM selection to Pager page change
+    LaunchedEffect(selectedCityIndex) {
+        if (selectedCityIndex in savedCities.indices && pagerState.currentPage != selectedCityIndex) {
+            pagerState.animateScrollToPage(selectedCityIndex)
+        }
+    }
+
+    // Sync Pager page change to VM selection
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage in savedCities.indices && selectedCityIndex != pagerState.currentPage) {
+            viewModel.selectCity(pagerState.currentPage)
+        }
+    }
+
     // Location Permission Launcher
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -152,7 +176,7 @@ fun MainScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pixel Widget & Glance",
+                            text = "Skyline: Weather & Clock",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -250,7 +274,7 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "LIVE WIDGET PREVIEW (SWIPE TO CHANGE TIMEZONE)",
+                            text = "Live Preview",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color(0xFF38BDF8),
                                 fontWeight = FontWeight.Bold,
@@ -259,7 +283,7 @@ fun MainScreen(
                         )
 
                         Text(
-                            text = "Tap temp for °C/°F",
+                            text = "Tap temp to switch °C/°F",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color.White.copy(alpha = 0.5f)
                             )
@@ -314,16 +338,19 @@ fun MainScreen(
                             }
                         }
 
-                        // The Live Minimalist / Glassmorphic Widget Card
-                        Box(
+                        // The Live Minimalist / Glassmorphic Widget Card - Swipeable
+                        HorizontalPager(
+                            state = pagerState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                                .testTag("widget_preview_pager"),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            pageSpacing = 12.dp,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) { page ->
                             MinimalistWidgetCard(
                                 cities = savedCities,
-                                selectedCityIndex = selectedCityIndex,
+                                selectedCityIndex = page,
                                 onCitySelected = { viewModel.selectCity(it) },
                                 weatherMap = weatherMap,
                                 widgetConfig = widgetConfig,
@@ -331,40 +358,51 @@ fun MainScreen(
                                 onToggleUnit = { viewModel.toggleTemperatureUnit() },
                                 onOpenDetails = { selectedSectionTab = 0 },
                                 onRefresh = { viewModel.refreshWeather() },
-                                isRefreshing = isLoadingWeather
+                                isRefreshing = isLoadingWeather,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Wallpaper Switcher Chips
+                    // Wallpaper Switcher Row
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Wallpaper:",
-                            style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.6f))
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(end = 4.dp)
                         )
-                        WallpaperChip(
+                        WallpaperCard(
                             label = "Sunset",
+                            brush = Brush.verticalGradient(listOf(Color(0xFFF97316), Color(0xFFEA580C))),
                             isSelected = wallpaperPreset == 0,
                             onClick = { viewModel.setWallpaperPreset(0) }
                         )
-                        WallpaperChip(
+                        WallpaperCard(
                             label = "Neon Dark",
+                            brush = Brush.verticalGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4C1D95))),
                             isSelected = wallpaperPreset == 1,
                             onClick = { viewModel.setWallpaperPreset(1) }
                         )
-                        WallpaperChip(
+                        WallpaperCard(
                             label = "OLED Black",
+                            brush = Brush.verticalGradient(listOf(Color.Black, Color.Black)),
                             isSelected = wallpaperPreset == 2,
                             onClick = { viewModel.setWallpaperPreset(2) }
                         )
-                        WallpaperChip(
+                        WallpaperCard(
                             label = "Frost Light",
+                            brush = Brush.verticalGradient(listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))),
                             isSelected = wallpaperPreset == 3,
                             onClick = { viewModel.setWallpaperPreset(3) }
                         )
@@ -446,6 +484,8 @@ fun MainScreen(
                         currentInstant = currentInstant,
                         scrubbedHour = scrubbedHour,
                         clockFormat = widgetConfig.clockFormat,
+                        weatherMap = weatherMap,
+                        temperatureUnit = widgetConfig.temperatureUnit,
                         onScrubHourChanged = { viewModel.setTimelineHourScrub(it) }
                     )
                 }
@@ -468,6 +508,7 @@ fun MainScreen(
             savedCities = savedCities,
             onCitySelected = { viewModel.addCityFromResult(it) },
             onDeleteCity = { viewModel.removeCity(it) },
+            onMoveCity = { from, to -> viewModel.moveCity(from, to) },
             onUseCurrentLocation = { requestLocationPermission() },
             onDismiss = { showSearchDialog = false }
         )
@@ -484,24 +525,44 @@ fun MainScreen(
 }
 
 @Composable
-private fun WallpaperChip(
+private fun WallpaperCard(
     label: String,
+    brush: Brush,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(if (isSelected) Color(0xFF38BDF8) else Color(0xFF1E293B))
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = if (isSelected) Color(0xFF0F172A) else Color.White.copy(alpha = 0.8f),
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.2f) else Color(0xFF1E293B))
+            .border(
+                1.dp,
+                if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.12f),
+                RoundedCornerShape(12.dp)
             )
-        )
+            .clickable { onClick() }
+            .padding(vertical = 8.dp, horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(brush)
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.8f),
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                ),
+                maxLines = 1
+            )
+        }
     }
 }

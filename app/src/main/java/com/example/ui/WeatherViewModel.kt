@@ -185,6 +185,26 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun moveCity(fromIndex: Int, toIndex: Int) {
+        val currentList = savedCities.value.toMutableList()
+        if (fromIndex in currentList.indices && toIndex in currentList.indices) {
+            val selectedCityId = savedCities.value.getOrNull(_selectedCityIndex.value)?.id
+            val city = currentList.removeAt(fromIndex)
+            currentList.add(toIndex, city)
+            
+            if (selectedCityId != null) {
+                val newSelectedIndex = currentList.indexOfFirst { it.id == selectedCityId }
+                if (newSelectedIndex != -1) {
+                    _selectedCityIndex.value = newSelectedIndex
+                }
+            }
+            
+            viewModelScope.launch {
+                repository.updateLocationsOrder(currentList)
+            }
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun detectCurrentLocation() {
         val context = getApplication<Application>().applicationContext

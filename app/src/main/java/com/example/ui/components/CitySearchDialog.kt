@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationSearching
@@ -54,6 +56,7 @@ fun CitySearchDialog(
     savedCities: List<TimezoneCity>,
     onCitySelected: (GeocodingResultDto) -> Unit,
     onDeleteCity: (Long) -> Unit,
+    onMoveCity: (Int, Int) -> Unit,
     onUseCurrentLocation: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -103,7 +106,6 @@ fun CitySearchDialog(
                         .background(Color(0xFF38BDF8).copy(alpha = 0.15f))
                         .clickable {
                             onUseCurrentLocation()
-                            onDismiss()
                         }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .testTag("use_gps_location_button"),
@@ -192,7 +194,6 @@ fun CitySearchDialog(
                                     .background(Color(0xFF1E293B))
                                     .clickable {
                                         onCitySelected(result)
-                                        onDismiss()
                                     }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -233,6 +234,10 @@ fun CitySearchDialog(
                             )
                         }
                         items(savedCities) { city ->
+                            val index = savedCities.indexOf(city)
+                            val hasCurrentLocation = savedCities.firstOrNull()?.isCurrentLocation == true
+                            val startReorderIndex = if (hasCurrentLocation) 1 else 0
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -242,7 +247,10 @@ fun CitySearchDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Icon(
                                         imageVector = Icons.Filled.Public,
                                         contentDescription = null,
@@ -267,17 +275,59 @@ fun CitySearchDialog(
                                     }
                                 }
 
-                                if (!city.isCurrentLocation && savedCities.size > 1) {
-                                    IconButton(
-                                        onClick = { onDeleteCity(city.id) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = "Remove city",
-                                            tint = Color(0xFFFB7185),
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (!city.isCurrentLocation) {
+                                        // Move Up Button
+                                        if (index > startReorderIndex) {
+                                            IconButton(
+                                                onClick = { onMoveCity(index, index - 1) },
+                                                modifier = Modifier.size(28.dp).testTag("move_up_${city.name}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.ArrowUpward,
+                                                    contentDescription = "Move city up",
+                                                    tint = Color(0xFF38BDF8),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.size(28.dp))
+                                        }
+
+                                        // Move Down Button
+                                        if (index < savedCities.size - 1) {
+                                            IconButton(
+                                                onClick = { onMoveCity(index, index + 1) },
+                                                modifier = Modifier.size(28.dp).testTag("move_down_${city.name}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.ArrowDownward,
+                                                    contentDescription = "Move city down",
+                                                    tint = Color(0xFF38BDF8),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.size(28.dp))
+                                        }
+
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+
+                                    if (!city.isCurrentLocation && savedCities.size > 1) {
+                                        IconButton(
+                                            onClick = { onDeleteCity(city.id) },
+                                            modifier = Modifier.size(28.dp).testTag("delete_${city.name}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Delete,
+                                                contentDescription = "Remove city",
+                                                tint = Color(0xFFFB7185),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else if (city.isCurrentLocation) {
+                                        Spacer(modifier = Modifier.size(28.dp))
                                     }
                                 }
                             }

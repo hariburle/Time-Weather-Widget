@@ -30,7 +30,7 @@
         <receiver
             android:name=".widget.PixelWeatherWidgetProvider"
             android:exported="true"
-            android:label="Pixel Time &amp; Weather">
+            android:label="Skyline Time &amp; Weather">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.widget.ACTION_UPDATE_WIDGET" />

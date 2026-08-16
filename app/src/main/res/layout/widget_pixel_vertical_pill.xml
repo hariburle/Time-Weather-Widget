@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1x1 / 1x2 Vertical Pill Widget Layout -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_glass"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="6dp">
+
+    <TextView
+        android:id="@+id/widget_pill_emoji"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="☀️"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/widget_pill_temp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="84°"
+        android:textColor="#FFFFFF"
+        android:textSize="22sp"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/widget_pill_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="2:13 AM"
+        android:textColor="#CCFFFFFF"
+        android:textSize="11sp"
+        android:fontFamily="sans-serif-medium"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/widget_pill_city"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="Frisco 📍"
+        android:textColor="#80FFFFFF"
+        android:textSize="10sp"
+        android:singleLine="true"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_pill_condition"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="Clear"
+        android:textColor="#60FFFFFF"
+        android:textSize="9sp"
+        android:singleLine="true"
+        android:visibility="gone" />
+
+</LinearLayout>

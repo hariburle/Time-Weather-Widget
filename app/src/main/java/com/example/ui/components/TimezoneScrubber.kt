@@ -36,7 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ClockFormat
+import com.example.data.model.TemperatureUnit
 import com.example.data.model.TimezoneCity
+import com.example.data.model.WeatherInfo
+import com.example.data.repository.WeatherRepository
 import com.example.util.TimeWeatherUtils
 import java.time.Instant
 import java.time.ZoneId
@@ -48,6 +51,8 @@ fun TimezoneScrubber(
     currentInstant: Instant,
     scrubbedHour: Float?,
     clockFormat: ClockFormat,
+    weatherMap: Map<Long, WeatherInfo>,
+    temperatureUnit: TemperatureUnit,
     onScrubHourChanged: (Float?) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -168,6 +173,25 @@ fun TimezoneScrubber(
                     currentInstant = effectiveInstant
                 )
 
+                val weatherInfo = weatherMap[city.id]
+                val localHour = timeResult.localHour
+                
+                val hourlyForecast = weatherInfo?.hourlyForecasts?.find { forecast ->
+                    val forecastHour = forecast.time.substringBefore(":").toIntOrNull() ?: -1
+                    forecastHour == localHour
+                }
+
+                val tempC = hourlyForecast?.tempCelsius ?: weatherInfo?.temperatureCelsius ?: 21f
+                val tempF = hourlyForecast?.tempFahrenheit ?: weatherInfo?.temperatureFahrenheit ?: 70f
+                val desc = if (hourlyForecast != null) {
+                    WeatherRepository.getWeatherDescription(hourlyForecast.weatherCode)
+                } else {
+                    weatherInfo?.weatherDescription ?: "Fair"
+                }
+                
+                val weatherCode = hourlyForecast?.weatherCode ?: weatherInfo?.weatherCode ?: 1
+                val iconVector = TimeWeatherUtils.getWeatherIcon(weatherCode, isDay = timeResult.isDaytime)
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -179,7 +203,7 @@ fun TimezoneScrubber(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (timeResult.isDaytime) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
+                            imageVector = iconVector,
                             contentDescription = null,
                             tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFFA78BFA),
                             modifier = Modifier.size(18.dp)
@@ -202,14 +226,30 @@ fun TimezoneScrubber(
                         }
                     }
 
-                    Text(
-                        text = "${timeResult.timeString} ${timeResult.amPmString}",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            color = Color(0xFF38BDF8),
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${timeResult.timeString} ${timeResult.amPmString}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = Color(0xFF38BDF8),
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            )
                         )
-                    )
+                        if (weatherInfo != null) {
+                            val tempStr = TimeWeatherUtils.formatTemperature(
+                                tempC = tempC,
+                                tempF = tempF,
+                                unit = temperatureUnit
+                            )
+                            Text(
+                                text = "$tempStr  ·  $desc",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Color.White.copy(alpha = 0.5f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }

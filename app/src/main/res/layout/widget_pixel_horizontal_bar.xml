@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4x1 / 3x1 Horizontal Glance Bar Layout (Anti-Clipping) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_glass"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <!-- Left: Time & Date -->
+    <LinearLayout
+        android:id="@+id/widget_bar_time_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_bar_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2:13 AM"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:fontFamily="sans-serif-light"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/widget_bar_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sun, Aug 16"
+            android:textColor="#B0FFFFFF"
+            android:textSize="11sp"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <!-- Center Spacer / Divider -->
+    <FrameLayout
+        android:id="@+id/widget_bar_v_divider"
+        android:layout_width="1dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:background="#25FFFFFF" />
+
+    <!-- Center/Right Details Container -->
+    <LinearLayout
+        android:id="@+id/widget_bar_center_container"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_bar_city"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Frisco 📍"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/widget_bar_condition"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear Sky · 🌿 Mod"
+            android:textColor="#90FFFFFF"
+            android:textSize="10sp"
+            android:singleLine="true"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <!-- Right: Big Temperature & Refresh -->
+    <LinearLayout
+        android:id="@+id/widget_bar_right_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical|end"
+        android:layout_marginStart="4dp">
+
+        <TextView
+            android:id="@+id/widget_bar_temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="84°F"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:singleLine="true" />
+
+        <ImageView
+            android:id="@+id/widget_bar_refresh_btn"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="6dp"
+            android:padding="1dp"
+            android:src="@drawable/ic_widget_refresh"
+            android:contentDescription="Refresh weather" />
+    </LinearLayout>
+
+</LinearLayout>

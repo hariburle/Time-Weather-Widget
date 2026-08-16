@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Pixel Time & Weather"
+rootProject.name = "Skyline Time & Weather"
 
 include(":app")

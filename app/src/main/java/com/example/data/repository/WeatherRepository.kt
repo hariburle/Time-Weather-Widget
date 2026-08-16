@@ -22,7 +22,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class WeatherRepository(context: Context) {
+class WeatherRepository(private val context: Context) {
     private val database = AppDatabase.getDatabase(context)
     private val locationDao = database.locationDao()
     private val configDao = database.configDao()
@@ -87,17 +87,46 @@ class WeatherRepository(context: Context) {
         }
     }
 
+    private fun triggerWidgetUpdate() {
+        try {
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
+            val thisWidget = android.content.ComponentName(context, com.example.widget.PixelWeatherWidgetProvider::class.java)
+            val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
+            for (id in allWidgetIds) {
+                com.example.widget.PixelWeatherWidgetProvider.updateAppWidget(context, appWidgetManager, id)
+            }
+        } catch (e: Exception) {
+            try {
+                val intent = android.content.Intent(context, com.example.widget.PixelWeatherWidgetProvider::class.java).apply {
+                    action = com.example.widget.PixelWeatherWidgetProvider.ACTION_UPDATE_WIDGET
+                }
+                context.sendBroadcast(intent)
+            } catch (_: Exception) {}
+        }
+    }
+
     suspend fun saveConfig(customization: WidgetCustomization) = withContext(Dispatchers.IO) {
         configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(customization))
+        triggerWidgetUpdate()
     }
 
     suspend fun addLocation(city: TimezoneCity) = withContext(Dispatchers.IO) {
         val entity = SavedLocationEntity.fromDomain(city)
         locationDao.insertLocation(entity)
+        triggerWidgetUpdate()
     }
 
     suspend fun deleteLocation(id: Long) = withContext(Dispatchers.IO) {
         locationDao.deleteLocationById(id)
+        triggerWidgetUpdate()
+    }
+
+    suspend fun updateLocationsOrder(orderedCities: List<TimezoneCity>) = withContext(Dispatchers.IO) {
+        val entities = orderedCities.mapIndexed { index, city ->
+            SavedLocationEntity.fromDomain(city.copy(orderIndex = index))
+        }
+        locationDao.insertLocations(entities)
+        triggerWidgetUpdate()
     }
 
     suspend fun updateCurrentLocation(name: String, country: String, lat: Double, lon: Double, tzId: String) = withContext(Dispatchers.IO) {
@@ -112,6 +141,7 @@ class WeatherRepository(context: Context) {
             orderIndex = -1 // Always pin at front
         )
         locationDao.insertLocation(current)
+        triggerWidgetUpdate()
     }
 
     suspend fun searchCities(query: String): List<GeocodingResultDto> = withContext(Dispatchers.IO) {

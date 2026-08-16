@@ -46,15 +46,22 @@ object TimeWeatherUtils {
         val targetZoned = ZonedDateTime.ofInstant(currentInstant, targetZone)
         val localZoned = ZonedDateTime.ofInstant(currentInstant, ZoneId.systemDefault())
 
-        // Calculate offset in hours relative to user's system timezone
+        // Calculate offset in hours relative to user's system timezone with decimal support
         val targetOffsetSec = targetZoned.offset.totalSeconds
         val localOffsetSec = localZoned.offset.totalSeconds
-        val diffHours = (targetOffsetSec - localOffsetSec) / 3600
+        val diffHours = (targetOffsetSec - localOffsetSec) / 3600.0
+        val isWhole = Math.abs(diffHours - Math.round(diffHours)) < 0.01
 
         val offsetString = when {
-            timezoneId == ZoneId.systemDefault().id || diffHours == 0 -> "Local Time"
-            diffHours > 0 -> "+${diffHours}h ahead"
-            else -> "${diffHours}h behind"
+            timezoneId == ZoneId.systemDefault().id || Math.abs(diffHours) < 0.01 -> "Local Time"
+            diffHours > 0 -> {
+                val formattedStr = if (isWhole) "${Math.round(diffHours)}" else String.format(Locale.US, "%.1f", diffHours)
+                "+${formattedStr}h ahead"
+            }
+            else -> {
+                val formattedStr = if (isWhole) "${Math.round(Math.abs(diffHours))}" else String.format(Locale.US, "%.1f", Math.abs(diffHours))
+                "-${formattedStr}h behind"
+            }
         }
 
         val hour24 = targetZoned.hour
@@ -127,6 +134,19 @@ object TimeWeatherUtils {
             66, 67, 71, 73, 75, 77, 85, 86 -> Icons.Outlined.AcUnit
             95, 96, 99 -> Icons.Filled.Thunderstorm
             else -> if (isDay) Icons.Filled.WbSunny else Icons.Filled.NightsStay
+        }
+    }
+
+    fun getWeatherEmoji(weatherCode: Int, isDay: Boolean = true): String {
+        return when (weatherCode) {
+            0, 1 -> if (isDay) "☀️" else "🌙"
+            2, 3 -> if (isDay) "⛅" else "☁️"
+            45, 48 -> "🌫️"
+            51, 53, 55, 56, 57 -> "🌦️"
+            61, 63, 65, 80, 81, 82 -> "🌧️"
+            66, 67, 71, 73, 75, 77, 85, 86 -> "❄️"
+            95, 96, 99 -> "⛈️"
+            else -> if (isDay) "☀️" else "🌙"
         }
     }
 }

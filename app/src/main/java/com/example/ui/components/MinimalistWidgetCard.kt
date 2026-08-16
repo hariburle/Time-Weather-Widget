@@ -51,7 +51,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.BorderStyle
 import com.example.data.model.PollenRiskLevel
+import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TimezoneCity
 import com.example.data.model.WeatherInfo
@@ -75,12 +77,12 @@ fun MinimalistWidgetCard(
 ) {
     if (cities.isEmpty()) return
 
-    // Find Primary City (always Current Location if present, otherwise first in list)
-    val primaryCity = cities.firstOrNull { it.isCurrentLocation } ?: cities.first()
+    // Find Primary City using selectedCityIndex, falling back to current location or first in list
+    val primaryCity = cities.getOrNull(selectedCityIndex) ?: cities.firstOrNull { it.isCurrentLocation } ?: cities.first()
     val primaryWeather = weatherMap[primaryCity.id] ?: WeatherInfo()
 
-    // Find Secondary City (first custom-added city in interest list)
-    val secondaryCity = cities.firstOrNull { !it.isCurrentLocation }
+    // Find Secondary City (first other city in the list to enable dual timezone comparison)
+    val secondaryCity = cities.firstOrNull { it.id != primaryCity.id }
 
     // Read theme details from custom preset
     val isLightMode = widgetConfig.wallpaperPreset == 3
@@ -93,13 +95,37 @@ fun MinimalistWidgetCard(
 
     val cornerShape = RoundedCornerShape(widgetConfig.cornerRadiusDp.dp)
 
+    val borderAlpha = when (widgetConfig.borderStyle) {
+        BorderStyle.GLASS_BORDER -> if (isLightMode) 0.5f else 0.18f
+        BorderStyle.BORDERLESS -> 0f
+        BorderStyle.PURE_TRANSPARENT -> 0f
+    }
+    val shadowElevation = when (widgetConfig.borderStyle) {
+        BorderStyle.PURE_TRANSPARENT -> 0.dp
+        else -> 16.dp
+    }
+    val actualBgColor = when (widgetConfig.borderStyle) {
+        BorderStyle.PURE_TRANSPARENT -> Color.Transparent
+        else -> containerBgColor
+    }
+
+    val tempWeight = when (widgetConfig.tempFontWeight) {
+        TempFontWeight.BOLD -> FontWeight.Bold
+        TempFontWeight.REGULAR -> FontWeight.Normal
+        TempFontWeight.LIGHT -> FontWeight.Light
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(16.dp, cornerShape, ambientColor = Color.Black.copy(alpha = 0.4f))
+            .shadow(shadowElevation, cornerShape, ambientColor = Color.Black.copy(alpha = 0.4f))
             .clip(cornerShape)
-            .background(containerBgColor)
-            .border(1.dp, Color.White.copy(alpha = if (isLightMode) 0.5f else 0.18f), cornerShape)
+            .background(actualBgColor)
+            .border(
+                1.dp,
+                if (borderAlpha > 0f) Color.White.copy(alpha = borderAlpha) else Color.Transparent,
+                cornerShape
+            )
             .padding(16.dp)
             .testTag("minimalist_widget_card")
     ) {
@@ -146,17 +172,28 @@ fun MinimalistWidgetCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (widgetConfig.showRelativeOffset) {
-                        Box(
+                    if (widgetConfig.showPollenBadge) {
+                        val risk = primaryWeather.pollen.riskLevel
+                        val riskColor = if (isLightMode && risk == PollenRiskLevel.VERY_LOW) Color(0xFF047857) else Color(risk.colorHex)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = if (isLightMode) 0.08f else 0.35f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(riskColor)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = timeResult.offsetString,
+                                text = "Pollen: ${risk.label}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (isLightMode) Color(0xFF0284C7) else Color(0xFF38BDF8),
+                                    color = riskColor,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
@@ -308,7 +345,7 @@ fun MinimalistWidgetCard(
                                 ),
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     color = primaryTextColor,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = tempWeight,
                                     letterSpacing = (-0.5).sp
                                 )
                             )
@@ -438,7 +475,7 @@ fun MinimalistWidgetCard(
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Local Time: ${secTimeResult.timeString} ${secTimeResult.amPmString}",
+                                text = "${secTimeResult.timeString} ${secTimeResult.amPmString}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = mutedTextColor
                                 )
@@ -464,7 +501,7 @@ fun MinimalistWidgetCard(
                             ),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 color = primaryTextColor,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = tempWeight,
                                 fontSize = 14.sp
                             )
                         )

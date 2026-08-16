@@ -42,7 +42,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.BorderStyle
 import com.example.data.model.ClockFormat
+import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.WidgetCustomization
 
@@ -210,9 +212,9 @@ fun WidgetCustomizerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 UnitOptionChip(
-                    title = "Pixel Modern",
-                    isSelected = config.fontStyleName == "Pixel Modern",
-                    onClick = { onConfigChanged(config.copy(fontStyleName = "Pixel Modern")) },
+                    title = "Modern Sans",
+                    isSelected = config.fontStyleName == "Modern Sans" || config.fontStyleName == "Pixel Modern",
+                    onClick = { onConfigChanged(config.copy(fontStyleName = "Modern Sans")) },
                     modifier = Modifier.weight(1f)
                 )
                 UnitOptionChip(
@@ -231,7 +233,77 @@ fun WidgetCustomizerSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 5. Element Toggles
+            // 5. Border Appearance Selector
+            Text(
+                text = "BORDER APPEARANCE & OUTLINE",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UnitOptionChip(
+                    title = "Glass Border",
+                    isSelected = config.borderStyle == BorderStyle.GLASS_BORDER,
+                    onClick = { onConfigChanged(config.copy(borderStyle = BorderStyle.GLASS_BORDER)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Borderless",
+                    isSelected = config.borderStyle == BorderStyle.BORDERLESS,
+                    onClick = { onConfigChanged(config.copy(borderStyle = BorderStyle.BORDERLESS)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Pure Floating",
+                    isSelected = config.borderStyle == BorderStyle.PURE_TRANSPARENT,
+                    onClick = { onConfigChanged(config.copy(borderStyle = BorderStyle.PURE_TRANSPARENT)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 6. Temperature Font Weight Selector
+            Text(
+                text = "TEMPERATURE FONT WEIGHT",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UnitOptionChip(
+                    title = "Bold",
+                    isSelected = config.tempFontWeight == TempFontWeight.BOLD,
+                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.BOLD)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Regular",
+                    isSelected = config.tempFontWeight == TempFontWeight.REGULAR,
+                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.REGULAR)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Light",
+                    isSelected = config.tempFontWeight == TempFontWeight.LIGHT,
+                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.LIGHT)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 7. Element Toggles
             Text(
                 text = "DATA DENSITY & TOGGLES",
                 style = MaterialTheme.typography.labelMedium.copy(
@@ -290,7 +362,7 @@ fun WidgetCustomizerSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Add to Pixel Home Screen",
+                            text = "Add to Home Screen",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
@@ -299,7 +371,7 @@ fun WidgetCustomizerSheet(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Touch & hold on your Pixel Launcher home screen -> Tap 'Widgets' -> Search 'Time & Weather' -> Drag to home screen!",
+                        text = "Touch & hold on your home screen -> Tap 'Widgets' -> Search 'Skyline Time & Weather' -> Drag to home screen!",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = Color.White.copy(alpha = 0.8f),
                             lineHeight = 18.sp

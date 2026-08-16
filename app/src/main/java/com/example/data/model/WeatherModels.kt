@@ -14,6 +14,18 @@ enum class ClockFormat {
     FORMAT_24H
 }
 
+enum class TempFontWeight(val label: String) {
+    BOLD("Bold"),
+    REGULAR("Regular"),
+    LIGHT("Light")
+}
+
+enum class BorderStyle(val label: String) {
+    GLASS_BORDER("Glass Border"),
+    BORDERLESS("Borderless"),
+    PURE_TRANSPARENT("Pure Floating")
+}
+
 enum class WidgetStyle {
     TRANSPARENT_MINIMAL,
     FROSTED_GLASS,
@@ -96,6 +108,8 @@ data class WidgetCustomization(
     val opacityPercent: Int = 35, // 0 to 80
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val clockFormat: ClockFormat = ClockFormat.FORMAT_12H,
+    val tempFontWeight: TempFontWeight = TempFontWeight.BOLD,
+    val borderStyle: BorderStyle = BorderStyle.GLASS_BORDER,
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
     val showRelativeOffset: Boolean = true,

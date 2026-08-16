@@ -2,7 +2,9 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.data.model.BorderStyle
 import com.example.data.model.ClockFormat
+import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TimezoneCity
 import com.example.data.model.WidgetCustomization
@@ -57,6 +59,8 @@ data class WidgetConfigEntity(
     val opacityPercent: Int = 35,
     val temperatureUnit: String = TemperatureUnit.CELSIUS.name,
     val clockFormat: String = ClockFormat.FORMAT_12H.name,
+    val tempFontWeight: String = TempFontWeight.BOLD.name,
+    val borderStyle: String = BorderStyle.GLASS_BORDER.name,
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
     val showRelativeOffset: Boolean = true,
@@ -71,6 +75,8 @@ data class WidgetConfigEntity(
             opacityPercent = opacityPercent,
             temperatureUnit = try { TemperatureUnit.valueOf(temperatureUnit) } catch (_: Exception) { TemperatureUnit.CELSIUS },
             clockFormat = try { ClockFormat.valueOf(clockFormat) } catch (_: Exception) { ClockFormat.FORMAT_12H },
+            tempFontWeight = try { TempFontWeight.valueOf(tempFontWeight) } catch (_: Exception) { TempFontWeight.BOLD },
+            borderStyle = try { BorderStyle.valueOf(borderStyle) } catch (_: Exception) { BorderStyle.GLASS_BORDER },
             showSeconds = showSeconds,
             showPollenBadge = showPollenBadge,
             showRelativeOffset = showRelativeOffset,
@@ -89,6 +95,8 @@ data class WidgetConfigEntity(
                 opacityPercent = customization.opacityPercent,
                 temperatureUnit = customization.temperatureUnit.name,
                 clockFormat = customization.clockFormat.name,
+                tempFontWeight = customization.tempFontWeight.name,
+                borderStyle = customization.borderStyle.name,
                 showSeconds = customization.showSeconds,
                 showPollenBadge = customization.showPollenBadge,
                 showRelativeOffset = customization.showRelativeOffset,
