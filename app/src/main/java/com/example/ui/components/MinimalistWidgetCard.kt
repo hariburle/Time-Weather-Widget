@@ -541,7 +541,7 @@ private fun HeroWidgetLayout(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.08f))
-                    .clickable { onToggleUnit() }
+                    .clickable { onOpenDetails() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("temp_unit_toggle_chip")
             ) {
@@ -580,7 +580,11 @@ private fun HeroWidgetLayout(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onToggleUnit() }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = primaryWeather.weatherDescription,
@@ -806,7 +810,7 @@ private fun InlineStripWidgetLayout(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.1f))
-                .clickable { onToggleUnit() }
+                .clickable { onOpenDetails() }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Icon(
@@ -826,7 +830,11 @@ private fun InlineStripWidgetLayout(
                     color = primaryTextColor,
                     fontWeight = tempWeight,
                     fontSize = 15.sp
-                )
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable { onToggleUnit() }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }
     }
@@ -983,7 +991,7 @@ private fun AnalogDialWidgetLayout(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color.White.copy(alpha = if (isLightMode) 0.35f else 0.08f))
-                    .clickable { onToggleUnit() }
+                    .clickable { onOpenDetails() }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -995,7 +1003,11 @@ private fun AnalogDialWidgetLayout(
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = primaryTextColor,
                         fontWeight = tempWeight
-                    )
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onToggleUnit() }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 )
                 Text(
                     text = primaryWeather.weatherDescription,
@@ -1036,7 +1048,10 @@ private fun Forecast3DayWidgetLayout(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onOpenDetails() }
+            ) {
                 Text(
                     text = primaryCity.name,
                     style = MaterialTheme.typography.titleMedium.copy(
@@ -1064,7 +1079,10 @@ private fun Forecast3DayWidgetLayout(
                     color = primaryTextColor,
                     fontWeight = tempWeight
                 ),
-                modifier = Modifier.clickable { onToggleUnit() }
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable { onToggleUnit() }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }
 
