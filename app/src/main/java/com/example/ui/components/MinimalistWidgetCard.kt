@@ -90,7 +90,8 @@ fun MinimalistWidgetCard(
     val primaryTextColor = if (isLightMode) Color(0xFF1E293B) else Color.White
     val secondaryTextColor = if (isLightMode) Color(0xFF475569) else Color.White.copy(alpha = 0.85f)
     val mutedTextColor = if (isLightMode) Color(0xFF64748B) else Color.White.copy(alpha = 0.65f)
-    val containerBgColor = if (isLightMode) Color.White.copy(alpha = 0.85f) else Color(0xFF0F172A).copy(alpha = (widgetConfig.opacityPercent / 100f).coerceIn(0f, 0.95f))
+    val opacityFraction = (widgetConfig.opacityPercent / 100f).coerceIn(0f, 1f)
+    val containerBgColor = if (isLightMode) Color.White.copy(alpha = opacityFraction) else Color(0xFF0F172A).copy(alpha = opacityFraction)
     val dividerColor = if (isLightMode) Color(0xFFCBD5E1) else Color.White.copy(alpha = 0.15f)
 
     val cornerShape = RoundedCornerShape(widgetConfig.cornerRadiusDp.dp)
