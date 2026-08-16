@@ -103,6 +103,47 @@ fun WidgetCustomizerSheet(
                 }
             }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Theme & Color Preset Selector
+            Text(
+                text = "THEME & COLOR ACCENT",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UnitOptionChip(
+                    title = "Sunset Glow",
+                    isSelected = config.wallpaperPreset == 0,
+                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 0)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Neon Dark",
+                    isSelected = config.wallpaperPreset == 1,
+                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 1)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "OLED Black",
+                    isSelected = config.wallpaperPreset == 2,
+                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 2)) },
+                    modifier = Modifier.weight(1f)
+                )
+                UnitOptionChip(
+                    title = "Frost Light",
+                    isSelected = config.wallpaperPreset == 3,
+                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 3)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             Spacer(modifier = Modifier.height(18.dp))
 
             // 1. Transparency & Glassmorphism Slider

@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -86,18 +87,45 @@ fun MinimalistWidgetCard(
 
     // Read theme details from custom preset
     val isLightMode = widgetConfig.wallpaperPreset == 3
+    val isSunset = widgetConfig.wallpaperPreset == 0
+    val isNeon = widgetConfig.wallpaperPreset == 1
 
-    val primaryTextColor = if (isLightMode) Color(0xFF1E293B) else Color.White
-    val secondaryTextColor = if (isLightMode) Color(0xFF475569) else Color.White.copy(alpha = 0.85f)
-    val mutedTextColor = if (isLightMode) Color(0xFF64748B) else Color.White.copy(alpha = 0.65f)
+    val primaryTextColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFF0F172A)
+        0 -> Color(0xFFFFF7ED)
+        1 -> Color.White
+        else -> Color.White
+    }
+    val secondaryTextColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFF334155)
+        0 -> Color(0xFFFDDCAB)
+        1 -> Color(0xFFE9D5FF)
+        else -> Color.White.copy(alpha = 0.85f)
+    }
+    val mutedTextColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFF64748B)
+        0 -> Color(0xFFFDBA74).copy(alpha = 0.8f)
+        1 -> Color(0xFFC084FC).copy(alpha = 0.8f)
+        else -> Color.White.copy(alpha = 0.65f)
+    }
     val opacityFraction = (widgetConfig.opacityPercent / 100f).coerceIn(0f, 1f)
-    val containerBgColor = if (isLightMode) Color.White.copy(alpha = opacityFraction) else Color(0xFF0F172A).copy(alpha = opacityFraction)
-    val dividerColor = if (isLightMode) Color(0xFFCBD5E1) else Color.White.copy(alpha = 0.15f)
+    val dividerColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFFCBD5E1)
+        0 -> Color(0xFFFB923C).copy(alpha = 0.25f)
+        1 -> Color(0xFFA855F7).copy(alpha = 0.25f)
+        else -> Color.White.copy(alpha = 0.15f)
+    }
+    val borderStrokeColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFF94A3B8)
+        0 -> Color(0xFFFB923C)
+        1 -> Color(0xFFA855F7)
+        else -> Color.White
+    }
 
     val cornerShape = RoundedCornerShape(widgetConfig.cornerRadiusDp.dp)
 
     val borderAlpha = when (widgetConfig.borderStyle) {
-        BorderStyle.GLASS_BORDER -> if (isLightMode) 0.5f else 0.18f
+        BorderStyle.GLASS_BORDER -> if (isLightMode) 0.5f else if (isSunset || isNeon) 0.55f else 0.25f
         BorderStyle.BORDERLESS -> 0f
         BorderStyle.PURE_TRANSPARENT -> 0f
     }
@@ -105,9 +133,27 @@ fun MinimalistWidgetCard(
         BorderStyle.PURE_TRANSPARENT -> 0.dp
         else -> 16.dp
     }
-    val actualBgColor = when (widgetConfig.borderStyle) {
-        BorderStyle.PURE_TRANSPARENT -> Color.Transparent
-        else -> containerBgColor
+
+    val gradientBrush: Brush? = when (widgetConfig.wallpaperPreset) {
+        0 -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF4A1D24).copy(alpha = opacityFraction),
+                Color(0xFF1F121C).copy(alpha = opacityFraction)
+            )
+        )
+        1 -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF2E1065).copy(alpha = opacityFraction),
+                Color(0xFF0F172A).copy(alpha = opacityFraction)
+            )
+        )
+        else -> null
+    }
+
+    val solidBgColor = when (widgetConfig.wallpaperPreset) {
+        3 -> Color(0xFFF8FAFC).copy(alpha = opacityFraction)
+        2 -> Color.Black.copy(alpha = opacityFraction)
+        else -> Color(0xFF0F172A).copy(alpha = opacityFraction)
     }
 
     val tempWeight = when (widgetConfig.tempFontWeight) {
@@ -116,15 +162,23 @@ fun MinimalistWidgetCard(
         TempFontWeight.LIGHT -> FontWeight.Light
     }
 
+    val backgroundModifier = if (widgetConfig.borderStyle == BorderStyle.PURE_TRANSPARENT) {
+        Modifier
+    } else if (gradientBrush != null) {
+        Modifier.background(brush = gradientBrush, shape = cornerShape)
+    } else {
+        Modifier.background(color = solidBgColor, shape = cornerShape)
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .shadow(shadowElevation, cornerShape, ambientColor = Color.Black.copy(alpha = 0.4f))
             .clip(cornerShape)
-            .background(actualBgColor)
+            .then(backgroundModifier)
             .border(
                 1.dp,
-                if (borderAlpha > 0f) Color.White.copy(alpha = borderAlpha) else Color.Transparent,
+                if (borderAlpha > 0f) borderStrokeColor.copy(alpha = borderAlpha) else Color.Transparent,
                 cornerShape
             )
             .padding(16.dp)

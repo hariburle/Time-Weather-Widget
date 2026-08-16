@@ -122,20 +122,28 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         }
                     }
                     val primaryTextColor = when (preset) {
-                        3 -> Color.parseColor("#FF1E293B")
+                        3 -> Color.parseColor("#FF0F172A")
+                        0 -> Color.parseColor("#FFFFF7ED")
+                        1 -> Color.parseColor("#FFFFFFFF")
                         else -> Color.parseColor("#FFFFFFFF")
                     }
                     val secondaryTextColor = when (preset) {
-                        3 -> Color.parseColor("#CC1E293B")
-                        else -> Color.parseColor("#CCFFFFFF")
+                        3 -> Color.parseColor("#FF334155")
+                        0 -> Color.parseColor("#FFFDDCAB")
+                        1 -> Color.parseColor("#FFE9D5FF")
+                        else -> Color.parseColor("#D9FFFFFF")
                     }
                     val mutedTextColor = when (preset) {
-                        3 -> Color.parseColor("#801E293B")
-                        else -> Color.parseColor("#80FFFFFF")
+                        3 -> Color.parseColor("#FF64748B")
+                        0 -> Color.parseColor("#CCFDBA74")
+                        1 -> Color.parseColor("#B3C084FC")
+                        else -> Color.parseColor("#8CFFFFFF")
                     }
                     val dividerColor = when (preset) {
-                        3 -> Color.parseColor("#201E293B")
-                        2 -> Color.parseColor("#33FFFFFF")
+                        3 -> Color.parseColor("#200F172A")
+                        0 -> Color.parseColor("#33FB923C")
+                        1 -> Color.parseColor("#40A855F7")
+                        2 -> Color.parseColor("#26FFFFFF")
                         else -> Color.parseColor("#20FFFFFF")
                     }
 
