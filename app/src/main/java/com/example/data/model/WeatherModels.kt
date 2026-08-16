@@ -1,0 +1,182 @@
+package com.example.data.model
+
+import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
+
+enum class TemperatureUnit {
+    CELSIUS,
+    FAHRENHEIT,
+    BOTH
+}
+
+enum class ClockFormat {
+    FORMAT_12H,
+    FORMAT_24H
+}
+
+enum class WidgetStyle {
+    TRANSPARENT_MINIMAL,
+    FROSTED_GLASS,
+    MATERIAL_YOU,
+    DARK_OLED
+}
+
+enum class PollenRiskLevel(val label: String, val colorHex: Long, val advice: String) {
+    VERY_LOW("Very Low", 0xFF4CAF50, "Pollen counts are low. Great day for outdoor activities!"),
+    LOW("Low", 0xFF8BC34A, "Only very sensitive individuals might experience mild symptoms."),
+    MODERATE("Moderate", 0xFFFFB300, "Sensitive individuals may experience symptoms. Consider sunglasses outdoors."),
+    HIGH("High", 0xFFFF7043, "Pollen is elevated. Keep windows closed during peak morning hours."),
+    VERY_HIGH("Very High", 0xFFE53935, "High allergy risk! Limit prolonged outdoor exposure and take precautions.")
+}
+
+data class TimezoneCity(
+    val id: Long = 0,
+    val name: String,
+    val country: String,
+    val latitude: Double,
+    val longitude: Double,
+    val timezoneId: String, // e.g. "America/New_York"
+    val isCurrentLocation: Boolean = false,
+    val orderIndex: Int = 0
+)
+
+data class PollenInfo(
+    val treePollen: Float = 0f,      // Alder, Birch
+    val grassPollen: Float = 0f,     // Grass
+    val weedPollen: Float = 0f,      // Mugwort, Olive
+    val ragweedPollen: Float = 0f,   // Ragweed
+    val usAqi: Int = 0,
+    val pm25: Float = 0f,
+    val riskLevel: PollenRiskLevel = PollenRiskLevel.LOW,
+    val dominantPollen: String = "Grass"
+)
+
+data class WeatherInfo(
+    val temperatureCelsius: Float = 20f,
+    val temperatureFahrenheit: Float = 68f,
+    val apparentTemperatureCelsius: Float = 20f,
+    val apparentTemperatureFahrenheit: Float = 68f,
+    val weatherCode: Int = 0,
+    val weatherDescription: String = "Clear Sky",
+    val isDay: Boolean = true,
+    val humidity: Int = 50,
+    val windSpeedKmh: Float = 10f,
+    val uvIndex: Float = 3f,
+    val tempMaxCelsius: Float = 24f,
+    val tempMinCelsius: Float = 16f,
+    val tempMaxFahrenheit: Float = 75f,
+    val tempMinFahrenheit: Float = 61f,
+    val sunrise: String = "06:00",
+    val sunset: String = "20:00",
+    val hourlyForecasts: List<HourlyForecast> = emptyList(),
+    val dailyForecasts: List<DailyForecast> = emptyList(),
+    val pollen: PollenInfo = PollenInfo()
+)
+
+data class HourlyForecast(
+    val time: String, // "14:00"
+    val tempCelsius: Float,
+    val tempFahrenheit: Float,
+    val weatherCode: Int,
+    val precipitationProb: Int
+)
+
+data class DailyForecast(
+    val dayName: String, // "Today", "Mon", "Tue"
+    val weatherCode: Int,
+    val weatherDescription: String,
+    val maxTempC: Float,
+    val minTempC: Float,
+    val maxTempF: Float,
+    val minTempF: Float
+)
+
+data class WidgetCustomization(
+    val style: WidgetStyle = WidgetStyle.FROSTED_GLASS,
+    val opacityPercent: Int = 35, // 0 to 80
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    val clockFormat: ClockFormat = ClockFormat.FORMAT_12H,
+    val showSeconds: Boolean = false,
+    val showPollenBadge: Boolean = true,
+    val showRelativeOffset: Boolean = true,
+    val showWeatherDetails: Boolean = true,
+    val cornerRadiusDp: Int = 28,
+    val fontStyleName: String = "Pixel Modern",
+    val wallpaperPreset: Int = 0 // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost
+)
+
+// API Data Classes
+@JsonClass(generateAdapter = true)
+data class OpenMeteoWeatherResponse(
+    val latitude: Double,
+    val longitude: Double,
+    val timezone: String,
+    val current: CurrentWeatherUnits?,
+    val hourly: HourlyWeatherDto?,
+    val daily: DailyWeatherDto?
+)
+
+@JsonClass(generateAdapter = true)
+data class CurrentWeatherUnits(
+    val temperature_2m: Float?,
+    val apparent_temperature: Float?,
+    val is_day: Int?,
+    val weather_code: Int?,
+    val relative_humidity_2m: Int?,
+    val wind_speed_10m: Float?,
+    val uv_index: Float?
+)
+
+@JsonClass(generateAdapter = true)
+data class HourlyWeatherDto(
+    val time: List<String>?,
+    val temperature_2m: List<Float>?,
+    val weather_code: List<Int>?,
+    val precipitation_probability: List<Int>?
+)
+
+@JsonClass(generateAdapter = true)
+data class DailyWeatherDto(
+    val time: List<String>?,
+    val weather_code: List<Int>?,
+    val temperature_2m_max: List<Float>?,
+    val temperature_2m_min: List<Float>?,
+    val sunrise: List<String>?,
+    val sunset: List<String>?
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenMeteoAirQualityResponse(
+    val latitude: Double,
+    val longitude: Double,
+    val current: AirQualityCurrentDto?
+)
+
+@JsonClass(generateAdapter = true)
+data class AirQualityCurrentDto(
+    val us_aqi: Int?,
+    val pm2_5: Float?,
+    val pm10: Float?,
+    val alder_pollen: Float?,
+    val birch_pollen: Float?,
+    val grass_pollen: Float?,
+    val mugwort_pollen: Float?,
+    val olive_pollen: Float?,
+    val ragweed_pollen: Float?
+)
+
+@JsonClass(generateAdapter = true)
+data class GeocodingResponse(
+    val results: List<GeocodingResultDto>?
+)
+
+@JsonClass(generateAdapter = true)
+data class GeocodingResultDto(
+    val id: Long,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val country: String?,
+    val admin1: String?,
+    val timezone: String?
+)

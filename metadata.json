@@ -1,0 +1,6 @@
+{
+  "name": "Pixel Time & Weather",
+  "description": "Minimalist transparent Pixel-styled time and weather widget with swipeable timezones, dual C/F temperatures, and real-time pollen radar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

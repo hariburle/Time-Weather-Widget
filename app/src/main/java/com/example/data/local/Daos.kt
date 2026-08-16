@@ -1,0 +1,47 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface LocationDao {
+    @Query("SELECT * FROM saved_locations ORDER BY orderIndex ASC, id ASC")
+    fun getAllLocations(): Flow<List<SavedLocationEntity>>
+
+    @Query("SELECT * FROM saved_locations ORDER BY orderIndex ASC, id ASC")
+    suspend fun getAllLocationsList(): List<SavedLocationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocation(location: SavedLocationEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocations(locations: List<SavedLocationEntity>)
+
+    @Update
+    suspend fun updateLocation(location: SavedLocationEntity)
+
+    @Query("DELETE FROM saved_locations WHERE id = :id")
+    suspend fun deleteLocationById(id: Long)
+
+    @Query("DELETE FROM saved_locations WHERE isCurrentLocation = 1")
+    suspend fun deleteCurrentLocation()
+
+    @Query("SELECT COUNT(*) FROM saved_locations")
+    suspend fun getLocationCount(): Int
+}
+
+@Dao
+interface ConfigDao {
+    @Query("SELECT * FROM widget_config WHERE configId = 1 LIMIT 1")
+    fun getWidgetConfig(): Flow<WidgetConfigEntity?>
+
+    @Query("SELECT * FROM widget_config WHERE configId = 1 LIMIT 1")
+    suspend fun getWidgetConfigDirect(): WidgetConfigEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveWidgetConfig(config: WidgetConfigEntity)
+}

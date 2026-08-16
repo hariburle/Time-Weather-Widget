@@ -1,0 +1,235 @@
+package com.example.ui
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.location.Geocoder
+import android.location.Location
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.model.GeocodingResultDto
+import com.example.data.model.TemperatureUnit
+import com.example.data.model.TimezoneCity
+import com.example.data.model.WeatherInfo
+import com.example.data.model.WidgetCustomization
+import com.example.data.repository.WeatherRepository
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.util.Locale
+import java.util.TimeZone
+
+class WeatherViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = WeatherRepository(application)
+
+    val savedCities: StateFlow<List<TimezoneCity>> = repository.savedLocations
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val widgetConfig: StateFlow<WidgetCustomization> = repository.widgetConfig
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WidgetCustomization())
+
+    private val _selectedCityIndex = MutableStateFlow(0)
+    val selectedCityIndex: StateFlow<Int> = _selectedCityIndex.asStateFlow()
+
+    private val _weatherMap = MutableStateFlow<Map<Long, WeatherInfo>>(emptyMap())
+    val weatherMap: StateFlow<Map<Long, WeatherInfo>> = _weatherMap.asStateFlow()
+
+    private val _isLoadingWeather = MutableStateFlow(false)
+    val isLoadingWeather: StateFlow<Boolean> = _isLoadingWeather.asStateFlow()
+
+    private val _currentInstant = MutableStateFlow(Instant.now())
+    val currentInstant: StateFlow<Instant> = _currentInstant.asStateFlow()
+
+    // 0f to 24f for interactive timezone time travel scrubber (null when viewing real-time)
+    private val _timelineHourScrub = MutableStateFlow<Float?>(null)
+    val timelineHourScrub: StateFlow<Float?> = _timelineHourScrub.asStateFlow()
+
+    // Wallpaper Sandbox: 0 = Scenic Sunset, 1 = Dark Neon, 2 = OLED Black, 3 = Pure Frost White
+    private val _selectedWallpaperPreset = MutableStateFlow(0)
+    val selectedWallpaperPreset: StateFlow<Int> = _selectedWallpaperPreset.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _searchResults = MutableStateFlow<List<GeocodingResultDto>>(emptyList())
+    val searchResults: StateFlow<List<GeocodingResultDto>> = _searchResults.asStateFlow()
+
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.initializeDefaultDataIfEmpty()
+        }
+
+        // Live Seconds Ticker Coroutine
+        viewModelScope.launch(Dispatchers.Default) {
+            while (isActive) {
+                _currentInstant.value = Instant.now()
+                delay(1000)
+            }
+        }
+
+        // Reactively fetch weather when saved cities are loaded
+        viewModelScope.launch {
+            savedCities.collect { cities ->
+                if (cities.isNotEmpty()) {
+                    fetchAllWeather(cities)
+                }
+            }
+        }
+
+        // Sync wallpaper preset from database configuration
+        viewModelScope.launch {
+            widgetConfig.collect { config ->
+                _selectedWallpaperPreset.value = config.wallpaperPreset
+            }
+        }
+    }
+
+    fun selectCity(index: Int) {
+        if (index in 0 until (savedCities.value.size)) {
+            _selectedCityIndex.value = index
+        }
+    }
+
+    fun toggleTemperatureUnit() {
+        val current = widgetConfig.value.temperatureUnit
+        val next = when (current) {
+            TemperatureUnit.CELSIUS -> TemperatureUnit.FAHRENHEIT
+            TemperatureUnit.FAHRENHEIT -> TemperatureUnit.BOTH
+            TemperatureUnit.BOTH -> TemperatureUnit.CELSIUS
+        }
+        updateCustomization(widgetConfig.value.copy(temperatureUnit = next))
+    }
+
+    fun updateCustomization(config: WidgetCustomization) {
+        viewModelScope.launch {
+            repository.saveConfig(config)
+        }
+    }
+
+    fun setTimelineHourScrub(hour: Float?) {
+        _timelineHourScrub.value = hour
+    }
+
+    fun setWallpaperPreset(preset: Int) {
+        _selectedWallpaperPreset.value = preset
+        updateCustomization(widgetConfig.value.copy(wallpaperPreset = preset))
+    }
+
+    fun refreshWeather() {
+        fetchAllWeather(savedCities.value)
+    }
+
+    private fun fetchAllWeather(cities: List<TimezoneCity>) {
+        viewModelScope.launch {
+            _isLoadingWeather.value = true
+            val updatedMap = _weatherMap.value.toMutableMap()
+            for (city in cities) {
+                val weather = repository.fetchWeatherAndPollen(city)
+                updatedMap[city.id] = weather
+            }
+            _weatherMap.value = updatedMap
+            _isLoadingWeather.value = false
+        }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _searchQuery.value = query
+        if (query.length < 2) {
+            _searchResults.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            _isSearching.value = true
+            val results = repository.searchCities(query)
+            _searchResults.value = results
+            _isSearching.value = false
+        }
+    }
+
+    fun addCityFromResult(dto: GeocodingResultDto) {
+        viewModelScope.launch {
+            val newCity = TimezoneCity(
+                name = dto.name,
+                country = dto.country ?: "",
+                latitude = dto.latitude,
+                longitude = dto.longitude,
+                timezoneId = dto.timezone ?: TimeZone.getDefault().id,
+                isCurrentLocation = false,
+                orderIndex = savedCities.value.size
+            )
+            repository.addLocation(newCity)
+            _searchQuery.value = ""
+            _searchResults.value = emptyList()
+        }
+    }
+
+    fun removeCity(cityId: Long) {
+        viewModelScope.launch {
+            repository.deleteLocation(cityId)
+            if (_selectedCityIndex.value >= savedCities.value.size - 1 && _selectedCityIndex.value > 0) {
+                _selectedCityIndex.value = _selectedCityIndex.value - 1
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun detectCurrentLocation() {
+        val context = getApplication<Application>().applicationContext
+        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+
+        viewModelScope.launch {
+            _isLoadingWeather.value = true
+            try {
+                val cancellationToken = CancellationTokenSource()
+                fusedLocationClient.getCurrentLocation(
+                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                    cancellationToken.token
+                ).addOnSuccessListener { location: Location? ->
+                    if (location != null) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            try {
+                                val geocoder = Geocoder(context, Locale.getDefault())
+                                val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+                                val cityName = addresses?.firstOrNull()?.locality
+                                    ?: addresses?.firstOrNull()?.subAdminArea
+                                    ?: "Current Location"
+                                val countryName = addresses?.firstOrNull()?.countryName ?: ""
+                                val tzId = TimeZone.getDefault().id
+
+                                repository.updateCurrentLocation(
+                                    name = cityName,
+                                    country = countryName,
+                                    lat = location.latitude,
+                                    lon = location.longitude,
+                                    tzId = tzId
+                                )
+                                withContext(Dispatchers.Main) {
+                                    _selectedCityIndex.value = 0
+                                }
+                            } catch (_: Exception) {
+                                // Fallback
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore permission or service error
+            } finally {
+                _isLoadingWeather.value = false
+            }
+        }
+    }
+}
