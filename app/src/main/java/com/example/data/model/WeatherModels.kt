@@ -26,6 +26,27 @@ enum class BorderStyle(val label: String) {
     PURE_TRANSPARENT("Pure Floating")
 }
 
+enum class WidgetLayoutFormat(val label: String, val subtitle: String) {
+    EXPANDED_HERO("Hero Card", "Full dual-timezone & weather"),
+    INLINE_STRIP("At a Glance Strip", "Ultra-clean single line pill"),
+    ANALOG_DIAL("Analog Clock & Dial", "Minimalist watch dial & temp"),
+    FORECAST_3DAY("3-Day Forecast Bar", "Compact multi-day outlook")
+}
+
+enum class ClockFontStyle(val label: String) {
+    PIXEL_SANS("Pixel Sans"),
+    EDITORIAL_SERIF("Editorial Serif"),
+    MONO_GRID("Mono Grid"),
+    ULTRA_LIGHT("Ultra-Light")
+}
+
+enum class TapTarget(val label: String, val subtitle: String) {
+    OPEN_APP("Skyline Weather App", "Launch app overview"),
+    SYSTEM_CLOCK("System Alarm & Clock", "Open clock & timer"),
+    SYSTEM_CALENDAR("Google Calendar", "Open agenda & schedule"),
+    REFRESH_DATA("Instant Refresh", "Sync live weather")
+}
+
 enum class WidgetStyle {
     TRANSPARENT_MINIMAL,
     FROSTED_GLASS,
@@ -110,13 +131,21 @@ data class WidgetCustomization(
     val clockFormat: ClockFormat = ClockFormat.FORMAT_12H,
     val tempFontWeight: TempFontWeight = TempFontWeight.BOLD,
     val borderStyle: BorderStyle = BorderStyle.GLASS_BORDER,
+    val layoutFormat: WidgetLayoutFormat = WidgetLayoutFormat.EXPANDED_HERO,
+    val clockFontStyle: ClockFontStyle = ClockFontStyle.PIXEL_SANS,
+    val tapClockAction: TapTarget = TapTarget.SYSTEM_CLOCK,
+    val tapDateAction: TapTarget = TapTarget.SYSTEM_CALENDAR,
+    val tapWeatherAction: TapTarget = TapTarget.OPEN_APP,
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
     val showRelativeOffset: Boolean = true,
     val showWeatherDetails: Boolean = true,
+    val showSunCountdown: Boolean = true,
+    val showAqiPill: Boolean = true,
+    val showPrecipSummary: Boolean = true,
     val cornerRadiusDp: Int = 28,
     val fontStyleName: String = "Pixel Modern",
-    val wallpaperPreset: Int = 0 // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost
+    val wallpaperPreset: Int = 0 // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost, 4 = Aurora, 5 = Cyber
 )
 
 // API Data Classes

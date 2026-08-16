@@ -149,4 +149,67 @@ object TimeWeatherUtils {
             else -> if (isDay) "☀️" else "🌙"
         }
     }
+
+    fun calculateSunCountdown(sunrise: String, sunset: String, localHour: Int, localMinute: Int): String {
+        try {
+            val currentTotalMinutes = localHour * 60 + localMinute
+
+            fun parseTimeToMinutes(timeStr: String): Int {
+                val cleanTime = if (timeStr.contains("T")) timeStr.substringAfter("T") else timeStr
+                val parts = cleanTime.split(":")
+                val h = parts[0].toIntOrNull() ?: 6
+                val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                return h * 60 + m
+            }
+
+            val sunriseMinutes = parseTimeToMinutes(sunrise)
+            val sunsetMinutes = parseTimeToMinutes(sunset)
+
+            return when {
+                currentTotalMinutes < sunriseMinutes -> {
+                    val diff = sunriseMinutes - currentTotalMinutes
+                    val h = diff / 60
+                    val m = diff % 60
+                    if (h > 0) "🌅 Sunrise in ${h}h ${m}m" else "🌅 Sunrise in ${m}m"
+                }
+                currentTotalMinutes < sunsetMinutes -> {
+                    val diff = sunsetMinutes - currentTotalMinutes
+                    val h = diff / 60
+                    val m = diff % 60
+                    if (h > 0) "🌇 Sunset in ${h}h ${m}m" else "🌇 Sunset in ${m}m"
+                }
+                else -> {
+                    val diff = (24 * 60 - currentTotalMinutes) + sunriseMinutes
+                    val h = diff / 60
+                    val m = diff % 60
+                    if (h > 0) "🌅 Sunrise in ${h}h ${m}m" else "🌅 Sunrise in ${m}m"
+                }
+            }
+        } catch (_: Exception) {
+            return "🌇 Sunset ~8:00 PM"
+        }
+    }
+
+    fun getPrecipitationSummary(hourly: List<com.example.data.model.HourlyForecast>): String {
+        if (hourly.isEmpty()) return "Dry today · 0%"
+        val nextHours = hourly.take(6)
+        val rainHour = nextHours.firstOrNull { it.precipitationProb >= 35 }
+        return if (rainHour != null) {
+            val cleanTime = if (rainHour.time.contains("T")) rainHour.time.substringAfter("T") else rainHour.time
+            "🌧️ Rain ~${cleanTime} (${rainHour.precipitationProb}%)"
+        } else {
+            val maxProb = nextHours.maxOfOrNull { it.precipitationProb } ?: 0
+            if (maxProb > 10) "💧 ${maxProb}% precip chance" else "☀️ Low precip (<10%)"
+        }
+    }
+
+    fun getAqiStatus(usAqi: Int): Pair<String, Long> {
+        return when {
+            usAqi <= 50 -> "AQI $usAqi · Good" to 0xFF10B981
+            usAqi <= 100 -> "AQI $usAqi · Moderate" to 0xFFFBBF24
+            usAqi <= 150 -> "AQI $usAqi · Sensitive" to 0xFFFB923C
+            usAqi <= 200 -> "AQI $usAqi · Unhealthy" to 0xFFEF4444
+            else -> "AQI $usAqi · Hazardous" to 0xFF881337
+        }
+    }
 }

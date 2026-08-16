@@ -121,6 +121,38 @@ fun MainScreen(
         pageCount = { savedCities.size }
     )
 
+    val handleTapTarget: (com.example.data.model.TapTarget) -> Unit = { target ->
+        when (target) {
+            com.example.data.model.TapTarget.OPEN_APP -> {
+                selectedSectionTab = 0
+            }
+            com.example.data.model.TapTarget.REFRESH_DATA -> {
+                viewModel.refreshWeather()
+            }
+            com.example.data.model.TapTarget.SYSTEM_CLOCK -> {
+                try {
+                    val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
+                        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    selectedSectionTab = 0
+                }
+            }
+            com.example.data.model.TapTarget.SYSTEM_CALENDAR -> {
+                try {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
+                        addCategory(android.content.Intent.CATEGORY_APP_CALENDAR)
+                        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    selectedSectionTab = 0
+                }
+            }
+        }
+    }
+
     // Sync VM selection to Pager page change
     LaunchedEffect(selectedCityIndex) {
         if (selectedCityIndex in savedCities.indices && pagerState.currentPage != selectedCityIndex) {
@@ -325,13 +357,35 @@ fun MainScreen(
                                         .background(Color(0xFF000000))
                                 )
                             }
-                            else -> {
+                            3 -> {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(
                                             Brush.verticalGradient(
                                                 listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))
+                                            )
+                                        )
+                                )
+                            }
+                            4 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF064E3B), Color(0xFF022C22))
+                                            )
+                                        )
+                                )
+                            }
+                            else -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF0F172A), Color(0xFF082F49))
                                             )
                                         )
                                 )
@@ -356,7 +410,9 @@ fun MainScreen(
                                 widgetConfig = widgetConfig,
                                 currentInstant = currentInstant,
                                 onToggleUnit = { viewModel.toggleTemperatureUnit() },
-                                onOpenDetails = { selectedSectionTab = 0 },
+                                onOpenDetails = { handleTapTarget(widgetConfig.tapWeatherAction) },
+                                onTapClock = { handleTapTarget(widgetConfig.tapClockAction) },
+                                onTapDate = { handleTapTarget(widgetConfig.tapDateAction) },
                                 onRefresh = { viewModel.refreshWeather() },
                                 isRefreshing = isLoadingWeather,
                                 modifier = Modifier.fillMaxWidth()
@@ -405,6 +461,18 @@ fun MainScreen(
                             brush = Brush.verticalGradient(listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))),
                             isSelected = wallpaperPreset == 3,
                             onClick = { viewModel.setWallpaperPreset(3) }
+                        )
+                        WallpaperCard(
+                            label = "Aurora",
+                            brush = Brush.verticalGradient(listOf(Color(0xFF10B981), Color(0xFF064E3B))),
+                            isSelected = wallpaperPreset == 4,
+                            onClick = { viewModel.setWallpaperPreset(4) }
+                        )
+                        WallpaperCard(
+                            label = "Cyber Cyan",
+                            brush = Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0369A1))),
+                            isSelected = wallpaperPreset == 5,
+                            onClick = { viewModel.setWallpaperPreset(5) }
                         )
                     }
                 }

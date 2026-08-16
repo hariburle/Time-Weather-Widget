@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,9 +28,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.HorizontalDivider
@@ -44,8 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -53,14 +59,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BorderStyle
+import com.example.data.model.ClockFontStyle
 import com.example.data.model.PollenRiskLevel
+import com.example.data.model.TapTarget
 import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.TimezoneCity
 import com.example.data.model.WeatherInfo
 import com.example.data.model.WidgetCustomization
+import com.example.data.model.WidgetLayoutFormat
 import com.example.util.TimeWeatherUtils
 import java.time.Instant
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun MinimalistWidgetCard(
@@ -72,40 +83,47 @@ fun MinimalistWidgetCard(
     currentInstant: Instant,
     onToggleUnit: () -> Unit,
     onOpenDetails: () -> Unit,
+    onTapClock: () -> Unit = {},
+    onTapDate: () -> Unit = {},
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (cities.isEmpty()) return
 
-    // Find Primary City using selectedCityIndex, falling back to current location or first in list
+    // Find Primary City
     val primaryCity = cities.getOrNull(selectedCityIndex) ?: cities.firstOrNull { it.isCurrentLocation } ?: cities.first()
     val primaryWeather = weatherMap[primaryCity.id] ?: WeatherInfo()
-
-    // Find Secondary City (first other city in the list to enable dual timezone comparison)
     val secondaryCity = cities.firstOrNull { it.id != primaryCity.id }
 
-    // Read theme details from custom preset
     val isLightMode = widgetConfig.wallpaperPreset == 3
     val isSunset = widgetConfig.wallpaperPreset == 0
     val isNeon = widgetConfig.wallpaperPreset == 1
+    val isAurora = widgetConfig.wallpaperPreset == 4
+    val isCyber = widgetConfig.wallpaperPreset == 5
 
     val primaryTextColor = when (widgetConfig.wallpaperPreset) {
         3 -> Color(0xFF0F172A)
         0 -> Color(0xFFFFF7ED)
         1 -> Color.White
+        4 -> Color(0xFFECFDF5)
+        5 -> Color(0xFFF0F9FF)
         else -> Color.White
     }
     val secondaryTextColor = when (widgetConfig.wallpaperPreset) {
         3 -> Color(0xFF334155)
         0 -> Color(0xFFFDDCAB)
         1 -> Color(0xFFE9D5FF)
+        4 -> Color(0xFFA7F3D0)
+        5 -> Color(0xFFBAE6FD)
         else -> Color.White.copy(alpha = 0.85f)
     }
     val mutedTextColor = when (widgetConfig.wallpaperPreset) {
         3 -> Color(0xFF64748B)
         0 -> Color(0xFFFDBA74).copy(alpha = 0.8f)
         1 -> Color(0xFFC084FC).copy(alpha = 0.8f)
+        4 -> Color(0xFF6EE7B7).copy(alpha = 0.8f)
+        5 -> Color(0xFF7DD3FC).copy(alpha = 0.8f)
         else -> Color.White.copy(alpha = 0.65f)
     }
     val opacityFraction = (widgetConfig.opacityPercent / 100f).coerceIn(0f, 1f)
@@ -113,19 +131,23 @@ fun MinimalistWidgetCard(
         3 -> Color(0xFFCBD5E1)
         0 -> Color(0xFFFB923C).copy(alpha = 0.25f)
         1 -> Color(0xFFA855F7).copy(alpha = 0.25f)
+        4 -> Color(0xFF34D399).copy(alpha = 0.25f)
+        5 -> Color(0xFF38BDF8).copy(alpha = 0.25f)
         else -> Color.White.copy(alpha = 0.15f)
     }
     val borderStrokeColor = when (widgetConfig.wallpaperPreset) {
         3 -> Color(0xFF94A3B8)
         0 -> Color(0xFFFB923C)
         1 -> Color(0xFFA855F7)
+        4 -> Color(0xFF34D399)
+        5 -> Color(0xFF38BDF8)
         else -> Color.White
     }
 
     val cornerShape = RoundedCornerShape(widgetConfig.cornerRadiusDp.dp)
 
     val borderAlpha = when (widgetConfig.borderStyle) {
-        BorderStyle.GLASS_BORDER -> if (isLightMode) 0.5f else if (isSunset || isNeon) 0.55f else 0.25f
+        BorderStyle.GLASS_BORDER -> if (isLightMode) 0.5f else if (isSunset || isNeon || isAurora || isCyber) 0.55f else 0.25f
         BorderStyle.BORDERLESS -> 0f
         BorderStyle.PURE_TRANSPARENT -> 0f
     }
@@ -147,6 +169,18 @@ fun MinimalistWidgetCard(
                 Color(0xFF0F172A).copy(alpha = opacityFraction)
             )
         )
+        4 -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF064E3B).copy(alpha = opacityFraction),
+                Color(0xFF06231C).copy(alpha = opacityFraction)
+            )
+        )
+        5 -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF0C4A6E).copy(alpha = opacityFraction),
+                Color(0xFF082F49).copy(alpha = opacityFraction)
+            )
+        )
         else -> null
     }
 
@@ -162,6 +196,20 @@ fun MinimalistWidgetCard(
         TempFontWeight.LIGHT -> FontWeight.Light
     }
 
+    val clockFontFamily = when (widgetConfig.clockFontStyle) {
+        ClockFontStyle.EDITORIAL_SERIF -> FontFamily.Serif
+        ClockFontStyle.MONO_GRID -> FontFamily.Monospace
+        ClockFontStyle.PIXEL_SANS -> FontFamily.SansSerif
+        ClockFontStyle.ULTRA_LIGHT -> FontFamily.SansSerif
+    }
+
+    val clockFontWeight = when (widgetConfig.clockFontStyle) {
+        ClockFontStyle.ULTRA_LIGHT -> FontWeight.ExtraLight
+        ClockFontStyle.EDITORIAL_SERIF -> FontWeight.Normal
+        ClockFontStyle.MONO_GRID -> FontWeight.SemiBold
+        ClockFontStyle.PIXEL_SANS -> FontWeight.Light
+    }
+
     val backgroundModifier = if (widgetConfig.borderStyle == BorderStyle.PURE_TRANSPARENT) {
         Modifier
     } else if (gradientBrush != null) {
@@ -169,6 +217,12 @@ fun MinimalistWidgetCard(
     } else {
         Modifier.background(color = solidBgColor, shape = cornerShape)
     }
+
+    val timeResult = TimeWeatherUtils.getFormattedTimeForZone(
+        timezoneId = primaryCity.timezoneId,
+        clockFormat = widgetConfig.clockFormat,
+        currentInstant = currentInstant
+    )
 
     Box(
         modifier = modifier
@@ -184,177 +238,293 @@ fun MinimalistWidgetCard(
             .padding(16.dp)
             .testTag("minimalist_widget_card")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            
-            // ================== PRIMARY LOCATION SECTION ==================
-            val timeResult = TimeWeatherUtils.getFormattedTimeForZone(
-                timezoneId = primaryCity.timezoneId,
-                clockFormat = widgetConfig.clockFormat,
-                currentInstant = currentInstant
-            )
+        when (widgetConfig.layoutFormat) {
+            WidgetLayoutFormat.EXPANDED_HERO -> {
+                HeroWidgetLayout(
+                    primaryCity = primaryCity,
+                    primaryWeather = primaryWeather,
+                    secondaryCity = secondaryCity,
+                    weatherMap = weatherMap,
+                    timeResult = timeResult,
+                    widgetConfig = widgetConfig,
+                    currentInstant = currentInstant,
+                    primaryTextColor = primaryTextColor,
+                    secondaryTextColor = secondaryTextColor,
+                    mutedTextColor = mutedTextColor,
+                    dividerColor = dividerColor,
+                    isLightMode = isLightMode,
+                    clockFontFamily = clockFontFamily,
+                    clockFontWeight = clockFontWeight,
+                    tempWeight = tempWeight,
+                    onToggleUnit = onToggleUnit,
+                    onOpenDetails = onOpenDetails,
+                    onTapClock = onTapClock,
+                    onTapDate = onTapDate,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing
+                )
+            }
+            WidgetLayoutFormat.INLINE_STRIP -> {
+                InlineStripWidgetLayout(
+                    primaryCity = primaryCity,
+                    primaryWeather = primaryWeather,
+                    timeResult = timeResult,
+                    widgetConfig = widgetConfig,
+                    primaryTextColor = primaryTextColor,
+                    secondaryTextColor = secondaryTextColor,
+                    mutedTextColor = mutedTextColor,
+                    isLightMode = isLightMode,
+                    clockFontFamily = clockFontFamily,
+                    clockFontWeight = clockFontWeight,
+                    tempWeight = tempWeight,
+                    onToggleUnit = onToggleUnit,
+                    onOpenDetails = onOpenDetails,
+                    onTapClock = onTapClock,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing
+                )
+            }
+            WidgetLayoutFormat.ANALOG_DIAL -> {
+                AnalogDialWidgetLayout(
+                    primaryCity = primaryCity,
+                    primaryWeather = primaryWeather,
+                    timeResult = timeResult,
+                    widgetConfig = widgetConfig,
+                    primaryTextColor = primaryTextColor,
+                    secondaryTextColor = secondaryTextColor,
+                    mutedTextColor = mutedTextColor,
+                    dividerColor = dividerColor,
+                    isLightMode = isLightMode,
+                    clockFontFamily = clockFontFamily,
+                    clockFontWeight = clockFontWeight,
+                    tempWeight = tempWeight,
+                    onToggleUnit = onToggleUnit,
+                    onOpenDetails = onOpenDetails,
+                    onTapClock = onTapClock,
+                    onTapDate = onTapDate,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing
+                )
+            }
+            WidgetLayoutFormat.FORECAST_3DAY -> {
+                Forecast3DayWidgetLayout(
+                    primaryCity = primaryCity,
+                    primaryWeather = primaryWeather,
+                    timeResult = timeResult,
+                    widgetConfig = widgetConfig,
+                    primaryTextColor = primaryTextColor,
+                    secondaryTextColor = secondaryTextColor,
+                    mutedTextColor = mutedTextColor,
+                    dividerColor = dividerColor,
+                    isLightMode = isLightMode,
+                    clockFontFamily = clockFontFamily,
+                    clockFontWeight = clockFontWeight,
+                    tempWeight = tempWeight,
+                    onToggleUnit = onToggleUnit,
+                    onOpenDetails = onOpenDetails,
+                    onTapClock = onTapClock,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing
+                )
+            }
+        }
+    }
+}
 
-            // Primary Header Row: Location, Offset Chip, Day/Night icon, Refresh button
+// 1. EXPANDED HERO LAYOUT
+@Composable
+private fun HeroWidgetLayout(
+    primaryCity: TimezoneCity,
+    primaryWeather: WeatherInfo,
+    secondaryCity: TimezoneCity?,
+    weatherMap: Map<Long, WeatherInfo>,
+    timeResult: TimeWeatherUtils.FormattedTimeResult,
+    widgetConfig: WidgetCustomization,
+    currentInstant: Instant,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    mutedTextColor: Color,
+    dividerColor: Color,
+    isLightMode: Boolean,
+    clockFontFamily: FontFamily,
+    clockFontWeight: FontWeight,
+    tempWeight: FontWeight,
+    onToggleUnit: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onTapClock: () -> Unit,
+    onTapDate: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Header Row: City Pill & Action Buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.12f))
+                    .clickable { onOpenDetails() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.12f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.LocationOn,
-                        contentDescription = "Current location",
-                        tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(14.dp)
+                Icon(
+                    imageVector = Icons.Filled.LocationOn,
+                    contentDescription = "Current location",
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = primaryCity.name,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor,
+                        letterSpacing = 0.3.sp
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = primaryCity.name,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = primaryTextColor,
-                            letterSpacing = 0.3.sp
-                        )
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (widgetConfig.showPollenBadge) {
-                        val risk = primaryWeather.pollen.riskLevel
-                        val riskColor = if (isLightMode && risk == PollenRiskLevel.VERY_LOW) Color(0xFF047857) else Color(risk.colorHex)
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = if (isLightMode) 0.08f else 0.35f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(riskColor)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Pollen: ${risk.label}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = riskColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                    }
-
-                    Icon(
-                        imageVector = if (timeResult.isDaytime) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
-                        contentDescription = if (timeResult.isDaytime) "Day" else "Night",
-                        tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFFA78BFA),
-                        modifier = Modifier.size(18.dp)
-                    )
-
-                    // Spinning Refresh Indicator
-                    val infiniteTransition = rememberInfiniteTransition(label = "refresh_infinite")
-                    val rotationAnim by if (isRefreshing) {
-                        infiniteTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(1000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ),
-                            label = "refresh_spin"
-                        )
-                    } else {
-                        androidx.compose.runtime.rememberUpdatedState(0f)
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.12f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = primaryTextColor, bounded = true)
-                            ) {
-                                onRefresh()
-                            }
-                            .padding(5.dp)
-                            .testTag("widget_refresh_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Refresh weather and pollen",
-                            tint = if (isRefreshing) Color(0xFF0284C7) else primaryTextColor.copy(alpha = 0.8f),
-                            modifier = Modifier
-                                .size(14.dp)
-                                .graphicsLayer(rotationZ = rotationAnim)
-                        )
-                    }
-                }
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Primary Clock, Date, and Temperature
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column {
+                if (widgetConfig.showPollenBadge) {
+                    val risk = primaryWeather.pollen.riskLevel
+                    val riskColor = if (isLightMode && risk == PollenRiskLevel.VERY_LOW) Color(0xFF047857) else Color(risk.colorHex)
+
                     Row(
-                        verticalAlignment = Alignment.Bottom
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = if (isLightMode) 0.08f else 0.35f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(
-                            text = timeResult.timeString,
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 42.sp,
-                                fontWeight = FontWeight.Light,
-                                letterSpacing = (-1).sp,
-                                color = primaryTextColor,
-                                fontFamily = when (widgetConfig.fontStyleName) {
-                                    "Minimal Mono" -> FontFamily.Monospace
-                                    "Editorial Serif" -> FontFamily.Serif
-                                    else -> FontFamily.Default
-                                }
-                            ),
-                            modifier = Modifier.testTag("widget_clock_text")
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(riskColor)
                         )
-
-                        if (widgetConfig.showSeconds) {
-                            Text(
-                                text = ":${timeResult.secondsString}",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    color = Color(0xFF0284C7),
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                modifier = Modifier.padding(bottom = 6.dp, start = 2.dp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Pollen: ${risk.label}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = riskColor,
+                                fontWeight = FontWeight.Bold
                             )
-                        }
+                        )
+                    }
+                }
 
-                        if (timeResult.amPmString.isNotEmpty()) {
-                            Text(
-                                text = " ${timeResult.amPmString}",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    color = secondaryTextColor.copy(alpha = 0.8f),
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                modifier = Modifier.padding(bottom = 6.dp, start = 2.dp)
-                            )
+                Icon(
+                    imageVector = if (timeResult.isDaytime) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
+                    contentDescription = if (timeResult.isDaytime) "Day" else "Night",
+                    tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFFA78BFA),
+                    modifier = Modifier.size(18.dp)
+                )
+
+                // Spinning Refresh Indicator
+                val infiniteTransition = rememberInfiniteTransition(label = "refresh_infinite")
+                val rotationAnim by if (isRefreshing) {
+                    infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(1000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "refresh_spin"
+                    )
+                } else {
+                    androidx.compose.runtime.rememberUpdatedState(0f)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.12f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = primaryTextColor, bounded = true)
+                        ) {
+                            onRefresh()
                         }
+                        .padding(5.dp)
+                        .testTag("widget_refresh_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh weather",
+                        tint = if (isRefreshing) Color(0xFF0284C7) else primaryTextColor.copy(alpha = 0.8f),
+                        modifier = Modifier
+                            .size(14.dp)
+                            .graphicsLayer(rotationZ = rotationAnim)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Clock, Date, and Temperature
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onTapClock() }
+                    .padding(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = timeResult.timeString,
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = 42.sp,
+                            fontWeight = clockFontWeight,
+                            letterSpacing = (-1).sp,
+                            color = primaryTextColor,
+                            fontFamily = clockFontFamily
+                        ),
+                        modifier = Modifier.testTag("widget_clock_text")
+                    )
+
+                    if (widgetConfig.showSeconds) {
+                        Text(
+                            text = ":${timeResult.secondsString}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = Color(0xFF0284C7),
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(bottom = 6.dp, start = 2.dp)
+                        )
                     }
 
+                    if (timeResult.amPmString.isNotEmpty()) {
+                        Text(
+                            text = " ${timeResult.amPmString}",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                color = secondaryTextColor.copy(alpha = 0.8f),
+                                fontWeight = FontWeight.Medium
+                            ),
+                            modifier = Modifier.padding(bottom = 6.dp, start = 2.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onTapDate() }
+                ) {
                     Text(
                         text = timeResult.dateString,
                         style = MaterialTheme.typography.bodyMedium.copy(
@@ -363,228 +533,585 @@ fun MinimalistWidgetCard(
                         )
                     )
                 }
-
-                // Weather and Temperature Pill (Interactive units toggle)
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.08f))
-                        .clickable { onToggleUnit() }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("temp_unit_toggle_chip")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Icon(
-                            imageVector = TimeWeatherUtils.getWeatherIcon(primaryWeather.weatherCode, timeResult.isDaytime),
-                            contentDescription = primaryWeather.weatherDescription,
-                            tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
-                            modifier = Modifier.size(22.dp)
-                        )
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        AnimatedContent(
-                            targetState = widgetConfig.temperatureUnit,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "temp_transition"
-                        ) { unit ->
-                            Text(
-                                text = TimeWeatherUtils.formatTemperature(
-                                    tempC = primaryWeather.temperatureCelsius,
-                                    tempF = primaryWeather.temperatureFahrenheit,
-                                    unit = unit
-                                ),
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    color = primaryTextColor,
-                                    fontWeight = tempWeight,
-                                    letterSpacing = (-0.5).sp
-                                )
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = primaryWeather.weatherDescription,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = secondaryTextColor
-                            )
-                        )
-                        Icon(
-                            imageVector = Icons.Filled.SwapHoriz,
-                            contentDescription = "Tap to switch units",
-                            tint = Color(0xFF38BDF8).copy(alpha = 0.8f),
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                }
             }
 
-            // Primary Location Pollen & Telemetry indicators
-            if (widgetConfig.showPollenBadge || widgetConfig.showWeatherDetails) {
-                Spacer(modifier = Modifier.height(10.dp))
-
+            // Weather and Temperature Pill
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.08f))
+                    .clickable { onToggleUnit() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("temp_unit_toggle_chip")
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = if (isLightMode) 0.04f else 0.22f))
-                        .clickable { onOpenDetails() }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    if (widgetConfig.showPollenBadge) {
-                        val risk = primaryWeather.pollen.riskLevel
-                        val riskColor = if (isLightMode && risk == PollenRiskLevel.VERY_LOW) Color(0xFF047857) else Color(risk.colorHex)
+                    Icon(
+                        imageVector = TimeWeatherUtils.getWeatherIcon(primaryWeather.weatherCode, timeResult.isDaytime),
+                        contentDescription = primaryWeather.weatherDescription,
+                        tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                        modifier = Modifier.size(22.dp)
+                    )
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(riskColor)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Pollen: ${risk.label}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    color = riskColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                            Text(
-                                text = " · ${primaryWeather.pollen.dominantPollen}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = mutedTextColor
-                                )
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                    if (widgetConfig.showWeatherDetails) {
-                        Text(
-                            text = "H: ${primaryWeather.humidity}% · W: ${Math.round(primaryWeather.windSpeedKmh)}km/h",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = secondaryTextColor,
-                                fontWeight = FontWeight.Medium
-                            )
-                        )
-                    }
-                }
-            }
-
-            // ================== COHESIVE DIVIDER ==================
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = dividerColor,
-                thickness = 1.dp
-            )
-
-            // ================== SECONDARY TIMEZONE SECTION ==================
-            if (secondaryCity != null) {
-                val secondaryWeather = weatherMap[secondaryCity.id] ?: WeatherInfo()
-                val secTimeResult = TimeWeatherUtils.getFormattedTimeForZone(
-                    timezoneId = secondaryCity.timezoneId,
-                    clockFormat = widgetConfig.clockFormat,
-                    currentInstant = currentInstant
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.06f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = secondaryCity.name,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        color = primaryTextColor,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = secTimeResult.offsetString,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if (isLightMode) Color(0xFF0284C7) else Color(0xFF38BDF8),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${secTimeResult.timeString} ${secTimeResult.amPmString}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = mutedTextColor
-                                )
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = TimeWeatherUtils.getWeatherIcon(secondaryWeather.weatherCode, secTimeResult.isDaytime),
-                            contentDescription = secondaryWeather.weatherDescription,
-                            tint = if (secTimeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    AnimatedContent(
+                        targetState = widgetConfig.temperatureUnit,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "temp_transition"
+                    ) { unit ->
                         Text(
                             text = TimeWeatherUtils.formatTemperature(
-                                tempC = secondaryWeather.temperatureCelsius,
-                                tempF = secondaryWeather.temperatureFahrenheit,
-                                unit = widgetConfig.temperatureUnit
+                                tempC = primaryWeather.temperatureCelsius,
+                                tempF = primaryWeather.temperatureFahrenheit,
+                                unit = unit
                             ),
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 color = primaryTextColor,
                                 fontWeight = tempWeight,
-                                fontSize = 14.sp
-                            )
-                        )
-                        Text(
-                            text = secondaryWeather.weatherDescription,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = mutedTextColor
+                                letterSpacing = (-0.5).sp
                             )
                         )
                     }
                 }
-            } else {
-                // Secondary placeholder instruction banner
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "+ Add secondary city below to show dual-timezone weather",
-                        style = MaterialTheme.typography.bodySmall.copy(
+                        text = primaryWeather.weatherDescription,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = secondaryTextColor
+                        )
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.SwapHoriz,
+                        contentDescription = "Tap to switch units",
+                        tint = Color(0xFF38BDF8).copy(alpha = 0.8f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
+        }
+
+        // Complications Row (Sunset countdown, AQI, Precip)
+        val showAnyComplication = widgetConfig.showSunCountdown || widgetConfig.showAqiPill || widgetConfig.showPrecipSummary
+        if (showAnyComplication) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = if (isLightMode) 0.04f else 0.22f))
+                    .clickable { onOpenDetails() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (widgetConfig.showSunCountdown) {
+                    val sunText = TimeWeatherUtils.calculateSunCountdown(
+                        primaryWeather.sunrise,
+                        primaryWeather.sunset,
+                        timeResult.localHour,
+                        timeResult.localMinute
+                    )
+                    Text(
+                        text = sunText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = secondaryTextColor,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
+
+                if (widgetConfig.showAqiPill) {
+                    val (aqiLabel, aqiColorHex) = TimeWeatherUtils.getAqiStatus(primaryWeather.pollen.usAqi)
+                    Text(
+                        text = aqiLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = if (isLightMode && aqiColorHex == 0xFF10B981) Color(0xFF047857) else Color(aqiColorHex),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+
+                if (widgetConfig.showPrecipSummary) {
+                    val precipText = TimeWeatherUtils.getPrecipitationSummary(primaryWeather.hourlyForecasts)
+                    Text(
+                        text = precipText,
+                        style = MaterialTheme.typography.labelSmall.copy(
                             color = mutedTextColor,
                             fontWeight = FontWeight.Medium
                         )
                     )
+                }
+            }
+        }
+
+        // Secondary Location Row
+        if (secondaryCity != null) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 10.dp),
+                color = dividerColor,
+                thickness = 1.dp
+            )
+
+            val secondaryWeather = weatherMap[secondaryCity.id] ?: WeatherInfo()
+            val secTimeResult = TimeWeatherUtils.getFormattedTimeForZone(
+                timezoneId = secondaryCity.timezoneId,
+                clockFormat = widgetConfig.clockFormat,
+                currentInstant = currentInstant
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.06f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = secondaryCity.name,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = primaryTextColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = secTimeResult.offsetString,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (isLightMode) Color(0xFF0284C7) else Color(0xFF38BDF8),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${secTimeResult.timeString} ${secTimeResult.amPmString}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = mutedTextColor
+                        )
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = TimeWeatherUtils.getWeatherIcon(secondaryWeather.weatherCode, secTimeResult.isDaytime),
+                        contentDescription = secondaryWeather.weatherDescription,
+                        tint = if (secTimeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = TimeWeatherUtils.formatTemperature(
+                            tempC = secondaryWeather.temperatureCelsius,
+                            tempF = secondaryWeather.temperatureFahrenheit,
+                            unit = widgetConfig.temperatureUnit
+                        ),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = primaryTextColor,
+                            fontWeight = tempWeight,
+                            fontSize = 14.sp
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+// 2. INLINE STRIP LAYOUT ("At a Glance Pill")
+@Composable
+private fun InlineStripWidgetLayout(
+    primaryCity: TimezoneCity,
+    primaryWeather: WeatherInfo,
+    timeResult: TimeWeatherUtils.FormattedTimeResult,
+    widgetConfig: WidgetCustomization,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    mutedTextColor: Color,
+    isLightMode: Boolean,
+    clockFontFamily: FontFamily,
+    clockFontWeight: FontWeight,
+    tempWeight: FontWeight,
+    onToggleUnit: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onTapClock: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenDetails() },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Time & Date Block
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { onTapClock() }
+        ) {
+            Text(
+                text = timeResult.timeString,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 24.sp,
+                    fontWeight = clockFontWeight,
+                    color = primaryTextColor,
+                    fontFamily = clockFontFamily
+                )
+            )
+            if (timeResult.amPmString.isNotEmpty()) {
+                Text(
+                    text = " ${timeResult.amPmString}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = secondaryTextColor,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    modifier = Modifier.padding(start = 2.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(secondaryTextColor.copy(alpha = 0.5f))
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = primaryCity.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = secondaryTextColor,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+        }
+
+        // Weather & Temperature Pill
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.1f))
+                .clickable { onToggleUnit() }
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Icon(
+                imageVector = TimeWeatherUtils.getWeatherIcon(primaryWeather.weatherCode, timeResult.isDaytime),
+                contentDescription = null,
+                tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = TimeWeatherUtils.formatTemperature(
+                    tempC = primaryWeather.temperatureCelsius,
+                    tempF = primaryWeather.temperatureFahrenheit,
+                    unit = widgetConfig.temperatureUnit
+                ),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = primaryTextColor,
+                    fontWeight = tempWeight,
+                    fontSize = 15.sp
+                )
+            )
+        }
+    }
+}
+
+// 3. ANALOG CLOCK & DIAL LAYOUT
+@Composable
+private fun AnalogDialWidgetLayout(
+    primaryCity: TimezoneCity,
+    primaryWeather: WeatherInfo,
+    timeResult: TimeWeatherUtils.FormattedTimeResult,
+    widgetConfig: WidgetCustomization,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    mutedTextColor: Color,
+    dividerColor: Color,
+    isLightMode: Boolean,
+    clockFontFamily: FontFamily,
+    clockFontWeight: FontWeight,
+    tempWeight: FontWeight,
+    onToggleUnit: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onTapClock: () -> Unit,
+    onTapDate: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Minimalist Watchface Dial Canvas
+        Box(
+            modifier = Modifier
+                .size(100.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = if (isLightMode) 0.3f else 0.08f))
+                .clickable { onTapClock() }
+                .padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(84.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension / 2f
+
+                // Outer Dial Ring
+                drawCircle(
+                    color = primaryTextColor.copy(alpha = 0.2f),
+                    radius = radius,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                // Hour Markers (12, 3, 6, 9)
+                for (i in 0 until 12) {
+                    val angle = Math.toRadians((i * 30 - 90).toDouble())
+                    val isMajor = i % 3 == 0
+                    val tickLen = if (isMajor) 8.dp.toPx() else 4.dp.toPx()
+                    val tickWidth = if (isMajor) 2.dp.toPx() else 1.dp.toPx()
+                    val p1 = Offset(
+                        center.x + (radius - tickLen) * cos(angle).toFloat(),
+                        center.y + (radius - tickLen) * sin(angle).toFloat()
+                    )
+                    val p2 = Offset(
+                        center.x + radius * cos(angle).toFloat(),
+                        center.y + radius * sin(angle).toFloat()
+                    )
+                    drawLine(
+                        color = if (isMajor) primaryTextColor else primaryTextColor.copy(alpha = 0.4f),
+                        start = p1,
+                        end = p2,
+                        strokeWidth = tickWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // Hour Hand
+                val hourAngle = Math.toRadians(((timeResult.localHour % 12 + timeResult.localMinute / 60f) * 30 - 90).toDouble())
+                val hourHandLen = radius * 0.52f
+                val hourEnd = Offset(
+                    center.x + hourHandLen * cos(hourAngle).toFloat(),
+                    center.y + hourHandLen * sin(hourAngle).toFloat()
+                )
+                drawLine(
+                    color = primaryTextColor,
+                    start = center,
+                    end = hourEnd,
+                    strokeWidth = 3.5.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                // Minute Hand
+                val minuteAngle = Math.toRadians((timeResult.localMinute * 6 - 90).toDouble())
+                val minuteHandLen = radius * 0.76f
+                val minEnd = Offset(
+                    center.x + minuteHandLen * cos(minuteAngle).toFloat(),
+                    center.y + minuteHandLen * sin(minuteAngle).toFloat()
+                )
+                drawLine(
+                    color = Color(0xFF38BDF8),
+                    start = center,
+                    end = minEnd,
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                // Center Pin
+                drawCircle(color = Color(0xFF38BDF8), radius = 3.dp.toPx())
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        // Digital & Weather Companion Info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "${primaryCity.name} 📍",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor
+                    )
+                )
+                Icon(
+                    imageVector = if (timeResult.isDaytime) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
+                    contentDescription = null,
+                    tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFFA78BFA),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "${timeResult.timeString} ${timeResult.amPmString} · ${timeResult.dateString}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = secondaryTextColor,
+                    fontFamily = clockFontFamily
+                )
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = if (isLightMode) 0.35f else 0.08f))
+                    .clickable { onToggleUnit() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = TimeWeatherUtils.formatTemperature(
+                        tempC = primaryWeather.temperatureCelsius,
+                        tempF = primaryWeather.temperatureFahrenheit,
+                        unit = widgetConfig.temperatureUnit
+                    ),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = primaryTextColor,
+                        fontWeight = tempWeight
+                    )
+                )
+                Text(
+                    text = primaryWeather.weatherDescription,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = mutedTextColor
+                    )
+                )
+            }
+        }
+    }
+}
+
+// 4. 3-DAY FORECAST MINI-BAR LAYOUT
+@Composable
+private fun Forecast3DayWidgetLayout(
+    primaryCity: TimezoneCity,
+    primaryWeather: WeatherInfo,
+    timeResult: TimeWeatherUtils.FormattedTimeResult,
+    widgetConfig: WidgetCustomization,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    mutedTextColor: Color,
+    dividerColor: Color,
+    isLightMode: Boolean,
+    clockFontFamily: FontFamily,
+    clockFontWeight: FontWeight,
+    tempWeight: FontWeight,
+    onToggleUnit: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onTapClock: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Top row with City & Clock
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = primaryCity.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor
+                    )
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "· ${timeResult.timeString} ${timeResult.amPmString}",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = secondaryTextColor,
+                        fontFamily = clockFontFamily
+                    )
+                )
+            }
+
+            Text(
+                text = TimeWeatherUtils.formatTemperature(
+                    tempC = primaryWeather.temperatureCelsius,
+                    tempF = primaryWeather.temperatureFahrenheit,
+                    unit = widgetConfig.temperatureUnit
+                ),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = primaryTextColor,
+                    fontWeight = tempWeight
+                ),
+                modifier = Modifier.clickable { onToggleUnit() }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 3-Day Forecast Cards Row
+        val days = primaryWeather.dailyForecasts.take(3)
+        if (days.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                days.forEachIndexed { idx, day ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.08f))
+                            .padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (idx == 0) "Today" else day.dayName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = secondaryTextColor
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Icon(
+                            imageVector = TimeWeatherUtils.getWeatherIcon(day.weatherCode, true),
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val maxStr = TimeWeatherUtils.formatTempShort(day.maxTempC, day.maxTempF, widgetConfig.temperatureUnit)
+                        val minStr = TimeWeatherUtils.formatTempShort(day.minTempC, day.minTempF, widgetConfig.temperatureUnit)
+                        Text(
+                            text = "$maxStr / $minStr",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = primaryTextColor,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
                 }
             }
         }

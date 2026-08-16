@@ -129,15 +129,15 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshWeather() {
-        fetchAllWeather(savedCities.value)
+        fetchAllWeather(savedCities.value, forceRefresh = true)
     }
 
-    private fun fetchAllWeather(cities: List<TimezoneCity>) {
+    private fun fetchAllWeather(cities: List<TimezoneCity>, forceRefresh: Boolean = false) {
         viewModelScope.launch {
             _isLoadingWeather.value = true
             val updatedMap = _weatherMap.value.toMutableMap()
             for (city in cities) {
-                val weather = repository.fetchWeatherAndPollen(city)
+                val weather = repository.fetchWeatherAndPollen(city, forceRefresh = forceRefresh)
                 updatedMap[city.id] = weather
             }
             _weatherMap.value = updatedMap

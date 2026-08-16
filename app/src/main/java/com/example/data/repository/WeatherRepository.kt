@@ -30,8 +30,10 @@ class WeatherRepository(private val context: Context) {
     private val airQualityApi = ApiClient.airQualityService
     private val geocodingApi = ApiClient.geocodingService
 
-    // In-memory cache for fast instant rendering per city ID
+    // In-memory cache for fast instant rendering and battery optimization
     private val weatherCache = mutableMapOf<String, WeatherInfo>()
+    private val cacheTimestamps = mutableMapOf<String, Long>()
+    private val CACHE_TTL_MILLIS = 15 * 60 * 1000L // 15 minutes TTL to save battery & network
 
     val savedLocations: Flow<List<TimezoneCity>> = locationDao.getAllLocations().map { list ->
         list.map { it.toDomain() }
@@ -154,8 +156,16 @@ class WeatherRepository(private val context: Context) {
         }
     }
 
-    suspend fun fetchWeatherAndPollen(city: TimezoneCity): WeatherInfo = withContext(Dispatchers.IO) {
+    suspend fun fetchWeatherAndPollen(city: TimezoneCity, forceRefresh: Boolean = false): WeatherInfo = withContext(Dispatchers.IO) {
         val cacheKey = "${city.latitude},${city.longitude}"
+        val now = System.currentTimeMillis()
+        val lastFetch = cacheTimestamps[cacheKey] ?: 0L
+
+        // Return valid cached data if within TTL and not forcing refresh (saves cellular radio battery)
+        if (!forceRefresh && (now - lastFetch < CACHE_TTL_MILLIS) && weatherCache.containsKey(cacheKey)) {
+            return@withContext weatherCache[cacheKey]!!
+        }
+
         try {
             val weatherResponse = weatherApi.getWeatherForecast(
                 latitude = city.latitude,
@@ -317,6 +327,7 @@ class WeatherRepository(private val context: Context) {
                 pollen = pollenInfo
             )
             weatherCache[cacheKey] = result
+            cacheTimestamps[cacheKey] = now
             result
         } catch (_: Exception) {
             // Return cached or fallback data

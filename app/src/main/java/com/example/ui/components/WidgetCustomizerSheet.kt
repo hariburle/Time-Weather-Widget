@@ -18,11 +18,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FormatPaint
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +44,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BorderStyle
+import com.example.data.model.ClockFontStyle
 import com.example.data.model.ClockFormat
+import com.example.data.model.TapTarget
 import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.WidgetCustomization
+import com.example.data.model.WidgetLayoutFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +72,7 @@ fun WidgetCustomizerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 36.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             // Header
@@ -86,7 +90,7 @@ fun WidgetCustomizerSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Widget Customizer",
+                        text = "Widget Studio & Customizer",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -103,59 +107,203 @@ fun WidgetCustomizerSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Theme & Color Preset Selector
-            Text(
-                text = "THEME & COLOR ACCENT",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
+            // 1. Widget Layout Formats
+            SectionHeader(title = "WIDGET LAYOUT STYLE", icon = Icons.Filled.ViewAgenda)
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetLayoutFormat.entries.forEach { format ->
+                    val isSelected = config.layoutFormat == format
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isSelected) Color(0xFF0284C7).copy(alpha = 0.2f) else Color(0xFF1E293B))
+                            .border(
+                                1.dp,
+                                if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.08f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onConfigChanged(config.copy(layoutFormat = format)) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = format.label,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                                    fontSize = 15.sp
+                                )
+                            )
+                            Text(
+                                text = format.subtitle,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = Color.White.copy(alpha = 0.6f)
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) Color(0xFF38BDF8) else Color.Transparent)
+                                .border(
+                                    2.dp,
+                                    if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.3f),
+                                    CircleShape
+                                )
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 2. Theme & Color Preset Selector
+            SectionHeader(title = "COLOR THEME & ACCENT")
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    UnitOptionChip(
+                        title = "Sunset Glow",
+                        isSelected = config.wallpaperPreset == 0,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 0)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    UnitOptionChip(
+                        title = "Neon Dark",
+                        isSelected = config.wallpaperPreset == 1,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 1)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    UnitOptionChip(
+                        title = "OLED Black",
+                        isSelected = config.wallpaperPreset == 2,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 2)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    UnitOptionChip(
+                        title = "Frost Light",
+                        isSelected = config.wallpaperPreset == 3,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 3)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    UnitOptionChip(
+                        title = "Aurora Green",
+                        isSelected = config.wallpaperPreset == 4,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 4)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    UnitOptionChip(
+                        title = "Cyber Cyan",
+                        isSelected = config.wallpaperPreset == 5,
+                        onClick = { onConfigChanged(config.copy(wallpaperPreset = 5)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 3. Custom Clock Typography
+            SectionHeader(title = "CLOCK FONT TYPOGRAPHY")
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                UnitOptionChip(
-                    title = "Sunset Glow",
-                    isSelected = config.wallpaperPreset == 0,
-                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 0)) },
-                    modifier = Modifier.weight(1f)
+                ClockFontStyle.entries.forEach { style ->
+                    UnitOptionChip(
+                        title = style.label,
+                        isSelected = config.clockFontStyle == style,
+                        onClick = { onConfigChanged(config.copy(clockFontStyle = style)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 4. Interactive Tap Actions
+            SectionHeader(title = "INTERACTIVE TAP SHORTCUTS", icon = Icons.Filled.TouchApp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TapActionConfigRow(
+                    targetTitle = "Clock Tap Action",
+                    currentTarget = config.tapClockAction,
+                    onSelected = { onConfigChanged(config.copy(tapClockAction = it)) }
                 )
-                UnitOptionChip(
-                    title = "Neon Dark",
-                    isSelected = config.wallpaperPreset == 1,
-                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 1)) },
-                    modifier = Modifier.weight(1f)
+                TapActionConfigRow(
+                    targetTitle = "Date Tap Action",
+                    currentTarget = config.tapDateAction,
+                    onSelected = { onConfigChanged(config.copy(tapDateAction = it)) }
                 )
-                UnitOptionChip(
-                    title = "OLED Black",
-                    isSelected = config.wallpaperPreset == 2,
-                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 2)) },
-                    modifier = Modifier.weight(1f)
-                )
-                UnitOptionChip(
-                    title = "Frost Light",
-                    isSelected = config.wallpaperPreset == 3,
-                    onClick = { onConfigChanged(config.copy(wallpaperPreset = 3)) },
-                    modifier = Modifier.weight(1f)
+                TapActionConfigRow(
+                    targetTitle = "Weather Tap Action",
+                    currentTarget = config.tapWeatherAction,
+                    onSelected = { onConfigChanged(config.copy(tapWeatherAction = it)) }
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // 1. Transparency & Glassmorphism Slider
-            Text(
-                text = "SURFACE OPACITY (${config.opacityPercent}%)",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
+            // 5. Widget Complications & Data Chips
+            SectionHeader(title = "WIDGET COMPLICATIONS (DATA CHIPS)")
+            Spacer(modifier = Modifier.height(6.dp))
+
+            ToggleOptionRow(
+                label = "Sunrise & Sunset Countdown",
+                subtitle = "e.g., '🌅 Sunrise in 4h' or '🌇 Sunset in 2h'",
+                checked = config.showSunCountdown,
+                onCheckedChange = { onConfigChanged(config.copy(showSunCountdown = it)) }
             )
+
+            ToggleOptionRow(
+                label = "Air Quality Index (AQI) Pill",
+                subtitle = "Live US AQI indicator with color alert",
+                checked = config.showAqiPill,
+                onCheckedChange = { onConfigChanged(config.copy(showAqiPill = it)) }
+            )
+
+            ToggleOptionRow(
+                label = "Precipitation Forecast Pill",
+                subtitle = "Rain likelihood and upcoming precipitation time",
+                checked = config.showPrecipSummary,
+                onCheckedChange = { onConfigChanged(config.copy(showPrecipSummary = it)) }
+            )
+
+            ToggleOptionRow(
+                label = "Live Pollen Risk Badge",
+                subtitle = "Tree, grass, weed allergen level banner",
+                checked = config.showPollenBadge,
+                onCheckedChange = { onConfigChanged(config.copy(showPollenBadge = it)) }
+            )
+
+            ToggleOptionRow(
+                label = "Show Live Seconds",
+                subtitle = "Pulsing ticker beside digital clock",
+                checked = config.showSeconds,
+                onCheckedChange = { onConfigChanged(config.copy(showSeconds = it)) }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 6. Surface Opacity Slider
+            SectionHeader(title = "SURFACE OPACITY (${config.opacityPercent}%)")
             Text(
-                text = if (config.opacityPercent == 0) "Pure Minimalist Transparent (Floating glyphs)" else "Frosted Acrylic Glass with subtle borders",
+                text = if (config.opacityPercent == 0) "Pure Minimalist Transparent" else "Frosted Acrylic Glass with adaptive gradient",
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = Color.White.copy(alpha = 0.6f)
                 )
@@ -175,14 +323,8 @@ fun WidgetCustomizerSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 2. Temperature Unit Selector (Celsius, Fahrenheit, Both)
-            Text(
-                text = "TEMPERATURE DISPLAY UNIT",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
+            // 7. Temperature Units & Clock Format
+            SectionHeader(title = "TEMPERATURE UNIT & FORMAT")
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -208,17 +350,8 @@ fun WidgetCustomizerSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Clock Format (12h vs 24h)
-            Text(
-                text = "CLOCK TIME FORMAT",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -237,51 +370,10 @@ fun WidgetCustomizerSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // 4. Typography Style
-            Text(
-                text = "CLOCK FONT STYLE",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                UnitOptionChip(
-                    title = "Modern Sans",
-                    isSelected = config.fontStyleName == "Modern Sans" || config.fontStyleName == "Pixel Modern",
-                    onClick = { onConfigChanged(config.copy(fontStyleName = "Modern Sans")) },
-                    modifier = Modifier.weight(1f)
-                )
-                UnitOptionChip(
-                    title = "Minimal Mono",
-                    isSelected = config.fontStyleName == "Minimal Mono",
-                    onClick = { onConfigChanged(config.copy(fontStyleName = "Minimal Mono")) },
-                    modifier = Modifier.weight(1f)
-                )
-                UnitOptionChip(
-                    title = "Editorial Serif",
-                    isSelected = config.fontStyleName == "Editorial Serif",
-                    onClick = { onConfigChanged(config.copy(fontStyleName = "Editorial Serif")) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // 5. Border Appearance Selector
-            Text(
-                text = "BORDER APPEARANCE & OUTLINE",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
+            // 8. Border Appearance Selector
+            SectionHeader(title = "BORDER APPEARANCE")
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -307,84 +399,9 @@ fun WidgetCustomizerSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // 6. Temperature Font Weight Selector
-            Text(
-                text = "TEMPERATURE FONT WEIGHT",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                UnitOptionChip(
-                    title = "Bold",
-                    isSelected = config.tempFontWeight == TempFontWeight.BOLD,
-                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.BOLD)) },
-                    modifier = Modifier.weight(1f)
-                )
-                UnitOptionChip(
-                    title = "Regular",
-                    isSelected = config.tempFontWeight == TempFontWeight.REGULAR,
-                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.REGULAR)) },
-                    modifier = Modifier.weight(1f)
-                )
-                UnitOptionChip(
-                    title = "Light",
-                    isSelected = config.tempFontWeight == TempFontWeight.LIGHT,
-                    onClick = { onConfigChanged(config.copy(tempFontWeight = TempFontWeight.LIGHT)) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // 7. Element Toggles
-            Text(
-                text = "DATA DENSITY & TOGGLES",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-
-            ToggleOptionRow(
-                label = "Show Live Pollen Risk Badge",
-                subtitle = "Displays current allergen level on widget",
-                checked = config.showPollenBadge,
-                onCheckedChange = { onConfigChanged(config.copy(showPollenBadge = it)) }
-            )
-
-            ToggleOptionRow(
-                label = "Show Relative Time Offset",
-                subtitle = "Displays '+8h ahead' or 'Local'",
-                checked = config.showRelativeOffset,
-                onCheckedChange = { onConfigChanged(config.copy(showRelativeOffset = it)) }
-            )
-
-            ToggleOptionRow(
-                label = "Show Live Seconds",
-                subtitle = "Subtle pulsing ticker beside clock",
-                checked = config.showSeconds,
-                onCheckedChange = { onConfigChanged(config.copy(showSeconds = it)) }
-            )
-
-            ToggleOptionRow(
-                label = "Show Humidity & Wind Telemetry",
-                subtitle = "Extra weather indicators in footer",
-                checked = config.showWeatherDetails,
-                onCheckedChange = { onConfigChanged(config.copy(showWeatherDetails = it)) }
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Home Screen Widget Setup Banner
+            // Homescreen Setup Helper
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -412,11 +429,90 @@ fun WidgetCustomizerSheet(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Touch & hold on your home screen -> Tap 'Widgets' -> Search 'Skyline Time & Weather' -> Drag to home screen!",
+                        text = "Touch & hold on your home screen -> Tap 'Widgets' -> Select 'Skyline Time & Weather' -> Place on home screen!",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = Color.White.copy(alpha = 0.8f),
                             lineHeight = 18.sp
                         )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color(0xFF38BDF8),
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = Color(0xFF38BDF8),
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
+        )
+    }
+}
+
+@Composable
+private fun TapActionConfigRow(
+    targetTitle: String,
+    currentTarget: TapTarget,
+    onSelected: (TapTarget) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF1E293B).copy(alpha = 0.6f))
+            .padding(10.dp)
+    ) {
+        Text(
+            text = targetTitle,
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold
+            )
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TapTarget.entries.forEach { target ->
+                val isSel = currentTarget == target
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSel) Color(0xFF38BDF8).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.2f))
+                        .border(
+                            1.dp,
+                            if (isSel) Color(0xFF38BDF8) else Color.Transparent,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable { onSelected(target) }
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = target.label.split(" ").firstOrNull() ?: target.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = if (isSel) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.7f),
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 11.sp
+                        ),
+                        maxLines = 1
                     )
                 }
             }
@@ -441,7 +537,7 @@ private fun UnitOptionChip(
                 RoundedCornerShape(12.dp)
             )
             .clickable { onClick() }
-            .padding(vertical = 10.dp, horizontal = 6.dp),
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
