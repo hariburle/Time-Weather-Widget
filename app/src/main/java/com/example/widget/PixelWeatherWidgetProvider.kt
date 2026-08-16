@@ -52,23 +52,31 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_UPDATE_WIDGET) {
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
-            val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
-            for (id in allWidgetIds) {
-                updateAppWidget(context, appWidgetManager, id)
+        when (intent.action) {
+            ACTION_UPDATE_WIDGET,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_BOOT_COMPLETED -> {
+                val appWidgetManager = AppWidgetManager.getInstance(context)
+                val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
+                val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
+                for (id in allWidgetIds) {
+                    updateAppWidget(context, appWidgetManager, id)
+                }
             }
-        } else if (intent.action == ACTION_NEXT_SECONDARY) {
-            val sharedPrefs = context.getSharedPreferences("WidgetPrefs", Context.MODE_PRIVATE)
-            val currentIndex = sharedPrefs.getInt("sec_index", 0)
-            sharedPrefs.edit().putInt("sec_index", currentIndex + 1).apply()
+            ACTION_NEXT_SECONDARY -> {
+                val sharedPrefs = context.getSharedPreferences("WidgetPrefs", Context.MODE_PRIVATE)
+                val currentIndex = sharedPrefs.getInt("sec_index", 0)
+                sharedPrefs.edit().putInt("sec_index", currentIndex + 1).apply()
 
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
-            val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
-            for (id in allWidgetIds) {
-                updateAppWidget(context, appWidgetManager, id)
+                val appWidgetManager = AppWidgetManager.getInstance(context)
+                val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
+                val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
+                for (id in allWidgetIds) {
+                    updateAppWidget(context, appWidgetManager, id)
+                }
             }
         }
     }
@@ -317,6 +325,10 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     views.setOnClickPendingIntent(R.id.widget_root, appPendingIntent)
 
                     val primaryCityNameWithPin = if (domainCity != null) "${domainCity.name} 📍" else "Local 📍"
+                    val primaryTimeZoneId = domainCity?.timezoneId ?: java.util.TimeZone.getDefault().id
+                    val primaryClockFormat12 = if (clockFormat == ClockFormat.FORMAT_12H) "h:mm a" else "HH:mm"
+                    val primaryClockFormat24 = "HH:mm"
+                    val primaryDateFormat = "EEE, MMM d"
 
                     when {
                         // 1. VERTICAL PILL
@@ -327,14 +339,15 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                             views.setTextViewText(R.id.widget_pill_emoji, emoji)
                             views.setTextViewText(R.id.widget_pill_temp, styledTempStr)
-                            val rawTimeString = (timeResult?.timeString ?: "12:00") +
-                                    if (timeResult?.amPmString?.isNotEmpty() == true && clockFormat == ClockFormat.FORMAT_12H) " ${timeResult.amPmString}" else ""
-                            views.setTextViewText(R.id.widget_pill_time, formatClockCharSequence(rawTimeString, clockFontStyle))
+
+                            views.setString(R.id.widget_pill_time_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_pill_time_clock, "setFormat12Hour", primaryClockFormat12)
+                            views.setCharSequence(R.id.widget_pill_time_clock, "setFormat24Hour", primaryClockFormat24)
+                            views.setTextColor(R.id.widget_pill_time_clock, secondaryTextColor)
 
                             views.setTextColor(R.id.widget_pill_temp, primaryTextColor)
-                            views.setTextColor(R.id.widget_pill_time, secondaryTextColor)
 
-                            views.setOnClickPendingIntent(R.id.widget_pill_time, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_pill_time_clock, clockTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_pill_temp, weatherTapIntent)
 
                             if (minHeight >= 110) {
@@ -358,15 +371,19 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         // 2. HORIZONTAL GLANCE BAR
                         isHorizontalBar -> {
                             views.setOnClickPendingIntent(R.id.widget_bar_refresh_btn, refreshPendingIntent)
-                            views.setOnClickPendingIntent(R.id.widget_bar_time, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_bar_date, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_bar_time_clock, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_bar_date_clock, dateTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_city, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_temp, weatherTapIntent)
 
-                            val rawTimeString = (timeResult?.timeString ?: "12:00") +
-                                    if (timeResult?.amPmString?.isNotEmpty() == true && clockFormat == ClockFormat.FORMAT_12H) " ${timeResult.amPmString}" else ""
-                            views.setTextViewText(R.id.widget_bar_time, formatClockCharSequence(rawTimeString, clockFontStyle))
-                            views.setTextViewText(R.id.widget_bar_date, timeResult?.dateString ?: "Today")
+                            views.setString(R.id.widget_bar_time_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_bar_time_clock, "setFormat12Hour", primaryClockFormat12)
+                            views.setCharSequence(R.id.widget_bar_time_clock, "setFormat24Hour", primaryClockFormat24)
+
+                            views.setString(R.id.widget_bar_date_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_bar_date_clock, "setFormat12Hour", primaryDateFormat)
+                            views.setCharSequence(R.id.widget_bar_date_clock, "setFormat24Hour", primaryDateFormat)
+
                             views.setTextViewText(R.id.widget_bar_city, primaryCityNameWithPin)
 
                             val emoji = if (weather != null && timeResult != null) {
@@ -382,8 +399,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             views.setTextViewText(R.id.widget_bar_condition, "$emoji $desc$complicationInfo")
                             views.setTextViewText(R.id.widget_bar_temp, styledTempStr)
 
-                            views.setTextColor(R.id.widget_bar_time, primaryTextColor)
-                            views.setTextColor(R.id.widget_bar_date, secondaryTextColor)
+                            views.setTextColor(R.id.widget_bar_time_clock, primaryTextColor)
+                            views.setTextColor(R.id.widget_bar_date_clock, secondaryTextColor)
                             views.setTextColor(R.id.widget_bar_city, primaryTextColor)
                             views.setTextColor(R.id.widget_bar_condition, secondaryTextColor)
                             views.setTextColor(R.id.widget_bar_temp, primaryTextColor)
@@ -393,8 +410,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         // 3. SQUARE COMPACT
                         isSquareCompact -> {
                             views.setOnClickPendingIntent(R.id.widget_sq_refresh_btn, refreshPendingIntent)
-                            views.setOnClickPendingIntent(R.id.widget_sq_time, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_sq_date, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_sq_time_clock, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_sq_date_clock, dateTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_city, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_temp, weatherTapIntent)
 
@@ -411,11 +428,15 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                 views.setViewVisibility(R.id.widget_sq_pollen, View.GONE)
                             }
 
-                            val rawTimeString = (timeResult?.timeString ?: "12:00") +
-                                    if (timeResult?.amPmString?.isNotEmpty() == true && clockFormat == ClockFormat.FORMAT_12H) " ${timeResult.amPmString}" else ""
-                            views.setTextViewText(R.id.widget_sq_time, formatClockCharSequence(rawTimeString, clockFontStyle))
+                            views.setString(R.id.widget_sq_time_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_sq_time_clock, "setFormat12Hour", primaryClockFormat12)
+                            views.setCharSequence(R.id.widget_sq_time_clock, "setFormat24Hour", primaryClockFormat24)
+
+                            views.setString(R.id.widget_sq_date_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_sq_date_clock, "setFormat12Hour", primaryDateFormat)
+                            views.setCharSequence(R.id.widget_sq_date_clock, "setFormat24Hour", primaryDateFormat)
+
                             views.setTextViewText(R.id.widget_sq_temp, styledTempStr)
-                            views.setTextViewText(R.id.widget_sq_date, timeResult?.dateString ?: "Today")
 
                             val emoji = if (weather != null && timeResult != null) {
                                 TimeWeatherUtils.getWeatherEmoji(weather.weatherCode, timeResult.isDaytime)
@@ -430,16 +451,12 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                                 val secCity = secondaryLocations.first().toDomain()
                                 val secWeather = repository.fetchWeatherAndPollen(secCity)
-                                val secTimeResult = TimeWeatherUtils.getFormattedTimeForZone(
-                                    timezoneId = secCity.timezoneId,
-                                    clockFormat = clockFormat,
-                                    currentInstant = Instant.now()
-                                )
+
                                 views.setTextViewText(R.id.widget_sq_sec_city, secCity.name)
-                                views.setTextViewText(
-                                    R.id.widget_sq_sec_time,
-                                    secTimeResult.timeString + if (secTimeResult.amPmString.isNotEmpty() && clockFormat == ClockFormat.FORMAT_12H) " ${secTimeResult.amPmString}" else ""
-                                )
+                                views.setString(R.id.widget_sq_sec_clock, "setTimeZone", secCity.timezoneId)
+                                views.setCharSequence(R.id.widget_sq_sec_clock, "setFormat12Hour", primaryClockFormat12)
+                                views.setCharSequence(R.id.widget_sq_sec_clock, "setFormat24Hour", primaryClockFormat24)
+
                                 val secTempStr = TimeWeatherUtils.formatTemperature(
                                     tempC = secWeather.temperatureCelsius,
                                     tempF = secWeather.temperatureFahrenheit,
@@ -452,27 +469,27 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             }
 
                             views.setTextColor(R.id.widget_sq_city, primaryTextColor)
-                            views.setTextColor(R.id.widget_sq_time, primaryTextColor)
+                            views.setTextColor(R.id.widget_sq_time_clock, primaryTextColor)
                             views.setTextColor(R.id.widget_sq_temp, primaryTextColor)
-                            views.setTextColor(R.id.widget_sq_date, secondaryTextColor)
+                            views.setTextColor(R.id.widget_sq_date_clock, secondaryTextColor)
                             views.setTextColor(R.id.widget_sq_condition, mutedTextColor)
                             views.setTextColor(R.id.widget_sq_sec_city, secondaryTextColor)
-                            views.setTextColor(R.id.widget_sq_sec_time, mutedTextColor)
+                            views.setTextColor(R.id.widget_sq_sec_clock, mutedTextColor)
                             views.setTextColor(R.id.widget_sq_sec_temp, secondaryTextColor)
                         }
 
                         // 4. FULL EXPANDED WIDGET (Hero Card)
                         else -> {
                             views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
-                            views.setOnClickPendingIntent(R.id.widget_time_text, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_date_text, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_time_clock, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_date_clock, dateTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_city_text, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_temp_container, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_temp_text, weatherTapIntent)
 
                             views.setTextColor(R.id.widget_city_text, primaryTextColor)
-                            views.setTextColor(R.id.widget_time_text, primaryTextColor)
-                            views.setTextColor(R.id.widget_date_text, secondaryTextColor)
+                            views.setTextColor(R.id.widget_time_clock, primaryTextColor)
+                            views.setTextColor(R.id.widget_date_clock, secondaryTextColor)
                             views.setTextColor(R.id.widget_temp_text, primaryTextColor)
                             views.setTextColor(R.id.widget_condition_text, mutedTextColor)
                             views.setTextColor(R.id.widget_high_low_text, secondaryTextColor)
@@ -493,10 +510,14 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             if (domainCity != null && weather != null && timeResult != null) {
                                 views.setTextViewText(R.id.widget_city_text, primaryCityNameWithPin)
 
-                                val rawTimeString = timeResult.timeString +
-                                        if (timeResult.amPmString.isNotEmpty() && clockFormat == ClockFormat.FORMAT_12H) " ${timeResult.amPmString}" else ""
-                                views.setTextViewText(R.id.widget_time_text, formatClockCharSequence(rawTimeString, clockFontStyle))
-                                views.setTextViewText(R.id.widget_date_text, timeResult.dateString)
+                                views.setString(R.id.widget_time_clock, "setTimeZone", primaryTimeZoneId)
+                                views.setCharSequence(R.id.widget_time_clock, "setFormat12Hour", primaryClockFormat12)
+                                views.setCharSequence(R.id.widget_time_clock, "setFormat24Hour", primaryClockFormat24)
+
+                                views.setString(R.id.widget_date_clock, "setTimeZone", primaryTimeZoneId)
+                                views.setCharSequence(R.id.widget_date_clock, "setFormat12Hour", primaryDateFormat)
+                                views.setCharSequence(R.id.widget_date_clock, "setFormat24Hour", primaryDateFormat)
+
                                 views.setTextViewText(R.id.widget_temp_text, styledTempStr)
                                 views.setTextViewText(R.id.widget_condition_text, weather.weatherDescription)
 
@@ -565,11 +586,17 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                             2 -> R.id.widget_secondary_city_text_3
                                             else -> R.id.widget_secondary_city_text_4
                                         }
-                                        val timeTextId = when (i) {
-                                            0 -> R.id.widget_secondary_time_text
-                                            1 -> R.id.widget_secondary_time_text_2
-                                            2 -> R.id.widget_secondary_time_text_3
-                                            else -> R.id.widget_secondary_time_text_4
+                                        val clockTextId = when (i) {
+                                            0 -> R.id.widget_secondary_clock
+                                            1 -> R.id.widget_secondary_clock_2
+                                            2 -> R.id.widget_secondary_clock_3
+                                            else -> R.id.widget_secondary_clock_4
+                                        }
+                                        val offsetTextId = when (i) {
+                                            0 -> R.id.widget_secondary_offset_text
+                                            1 -> R.id.widget_secondary_offset_text_2
+                                            2 -> R.id.widget_secondary_offset_text_3
+                                            else -> R.id.widget_secondary_offset_text_4
                                         }
                                         val tempTextId = when (i) {
                                             0 -> R.id.widget_secondary_temp_text
@@ -599,20 +626,20 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                                         views.setTextColor(cityTextId, secondaryTextColor)
                                         views.setTextColor(tempTextId, secondaryTextColor)
-                                        views.setTextColor(timeTextId, mutedTextColor)
+                                        views.setTextColor(clockTextId, mutedTextColor)
+                                        views.setTextColor(offsetTextId, mutedTextColor)
                                         views.setTextColor(condTextId, mutedTextColor)
 
                                         views.setTextViewText(cityTextId, secondaryCity.name)
 
+                                        views.setString(clockTextId, "setTimeZone", secondaryCity.timezoneId)
+                                        views.setCharSequence(clockTextId, "setFormat12Hour", primaryClockFormat12)
+                                        views.setCharSequence(clockTextId, "setFormat24Hour", primaryClockFormat24)
+
                                         val offsetPart = if (secTimeResult.offsetString.isNotEmpty() && secTimeResult.offsetString != "Local Time") {
-                                            " (${secTimeResult.offsetString.replace(" ahead", "").replace(" behind", "")})"
+                                            "(${secTimeResult.offsetString.replace(" ahead", "").replace(" behind", "")})"
                                         } else ""
-
-                                        val formattedSecTime = secTimeResult.timeString +
-                                                (if (secTimeResult.amPmString.isNotEmpty() && clockFormat == ClockFormat.FORMAT_12H) " ${secTimeResult.amPmString}" else "") +
-                                                offsetPart
-
-                                        views.setTextViewText(timeTextId, formattedSecTime)
+                                        views.setTextViewText(offsetTextId, offsetPart)
 
                                         val secTempStr = TimeWeatherUtils.formatTemperature(
                                             tempC = secWeather.temperatureCelsius,

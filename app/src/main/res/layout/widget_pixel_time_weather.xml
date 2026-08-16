@@ -75,21 +75,23 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/widget_time_text"
+                <TextClock
+                    android:id="@+id/widget_time_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="2:13 AM"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
                     android:textColor="#FFFFFF"
                     android:textSize="32sp"
                     android:fontFamily="sans-serif-light"
                     android:singleLine="true" />
 
-                <TextView
-                    android:id="@+id/widget_date_text"
+                <TextClock
+                    android:id="@+id/widget_date_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Sun, Aug 16"
+                    android:format12Hour="EEE, MMM d"
+                    android:format24Hour="EEE, MMM d"
                     android:textColor="#CCFFFFFF"
                     android:textSize="12sp"
                     android:singleLine="true" />
@@ -184,7 +186,7 @@
             android:gravity="center_vertical"
             android:visibility="gone">
 
-            <!-- Left: City Name & Time/Offset -->
+            <!-- Left: City Name & Live Time & Offset -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -203,14 +205,25 @@
                     android:singleLine="true"
                     android:ellipsize="end" />
 
-                <TextView
-                    android:id="@+id/widget_secondary_time_text"
+                <TextClock
+                    android:id="@+id/widget_secondary_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="12:43 PM"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
                     android:textColor="#80FFFFFF"
                     android:textSize="12sp"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_offset_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="(+10.5h)"
+                    android:textColor="#60FFFFFF"
+                    android:textSize="11sp"
                     android:singleLine="true" />
             </LinearLayout>
 
@@ -266,7 +279,7 @@
             android:gravity="center_vertical"
             android:visibility="gone">
 
-            <!-- Left: City Name & Time/Offset -->
+            <!-- Left: City Name & Live Time & Offset -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -285,14 +298,25 @@
                     android:singleLine="true"
                     android:ellipsize="end" />
 
-                <TextView
-                    android:id="@+id/widget_secondary_time_text_2"
+                <TextClock
+                    android:id="@+id/widget_secondary_clock_2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="12:13 AM"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
                     android:textColor="#80FFFFFF"
                     android:textSize="12sp"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_offset_text_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="(-2h)"
+                    android:textColor="#60FFFFFF"
+                    android:textSize="11sp"
                     android:singleLine="true" />
             </LinearLayout>
 
@@ -348,7 +372,7 @@
             android:gravity="center_vertical"
             android:visibility="gone">
 
-            <!-- Left: City Name & Time/Offset -->
+            <!-- Left: City Name & Live Time & Offset -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -367,14 +391,25 @@
                     android:singleLine="true"
                     android:ellipsize="end" />
 
-                <TextView
-                    android:id="@+id/widget_secondary_time_text_3"
+                <TextClock
+                    android:id="@+id/widget_secondary_clock_3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="8:13 AM"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
                     android:textColor="#80FFFFFF"
                     android:textSize="12sp"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_offset_text_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="(+6h)"
+                    android:textColor="#60FFFFFF"
+                    android:textSize="11sp"
                     android:singleLine="true" />
             </LinearLayout>
 
@@ -430,7 +465,7 @@
             android:gravity="center_vertical"
             android:visibility="gone">
 
-            <!-- Left: City Name & Time/Offset -->
+            <!-- Left: City Name & Live Time & Offset -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -449,14 +484,25 @@
                     android:singleLine="true"
                     android:ellipsize="end" />
 
-                <TextView
-                    android:id="@+id/widget_secondary_time_text_4"
+                <TextClock
+                    android:id="@+id/widget_secondary_clock_4"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="4:13 PM"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
                     android:textColor="#80FFFFFF"
                     android:textSize="12sp"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_secondary_offset_text_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="(+14h)"
+                    android:textColor="#60FFFFFF"
+                    android:textSize="11sp"
                     android:singleLine="true" />
             </LinearLayout>
 
