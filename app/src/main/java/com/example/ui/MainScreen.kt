@@ -148,14 +148,19 @@ fun MainScreen(
         android.widget.Toast.makeText(context, "Pollen details loaded: Alder, birch, grass & weed levels active.", android.widget.Toast.LENGTH_LONG).show()
     }
 
-    androidx.compose.runtime.LaunchedEffect(initialSection, initialWidgetId) {
+    androidx.compose.runtime.LaunchedEffect(initialSection, initialWidgetId, activeWidgetIds) {
         if (initialWidgetId != null && initialWidgetId > 0) {
             viewModel.selectWidgetConfig(initialWidgetId)
             showCustomizerSheet = true
-        } else if (initialSection == "customizer") {
-            showCustomizerSheet = true
-        } else if (initialSection == "pollen") {
-            handlePollenTap()
+        } else {
+            if (selectedConfigId == 1 && activeWidgetIds.isNotEmpty()) {
+                viewModel.selectConfigId(activeWidgetIds.first())
+            }
+            if (initialSection == "customizer") {
+                showCustomizerSheet = true
+            } else if (initialSection == "pollen") {
+                handlePollenTap()
+            }
         }
     }
 
