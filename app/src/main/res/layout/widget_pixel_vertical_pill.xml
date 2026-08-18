@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 1x1 / 1x2 Vertical Pill Widget Layout -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_widget_glass"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:padding="6dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_background_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_glass" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="6dp">
 
     <TextView
         android:id="@+id/widget_pill_emoji"
@@ -60,4 +70,6 @@
         android:singleLine="true"
         android:visibility="gone" />
 
-</LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

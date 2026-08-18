@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,10 +75,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +97,8 @@ import com.example.ui.components.WidgetCustomizerSheet
 @Composable
 fun MainScreen(
     viewModel: WeatherViewModel,
+    initialSection: String? = null,
+    initialWidgetId: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -103,6 +106,8 @@ fun MainScreen(
     val selectedCityIndex by viewModel.selectedCityIndex.collectAsStateWithLifecycle()
     val weatherMap by viewModel.weatherMap.collectAsStateWithLifecycle()
     val widgetConfig by viewModel.widgetConfig.collectAsStateWithLifecycle()
+    val selectedConfigId by viewModel.selectedConfigId.collectAsStateWithLifecycle()
+    val allWidgetConfigs by viewModel.allWidgetConfigs.collectAsStateWithLifecycle()
     val currentInstant by viewModel.currentInstant.collectAsStateWithLifecycle()
     val isLoadingWeather by viewModel.isLoadingWeather.collectAsStateWithLifecycle()
     val scrubbedHour by viewModel.timelineHourScrub.collectAsStateWithLifecycle()
@@ -116,12 +121,46 @@ fun MainScreen(
     var showCustomizerSheet by remember { mutableStateOf(false) }
     var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Pollen & Weather, 1 = Timezone Travel
 
+    val activeWidgetIds = remember { viewModel.getActiveWidgetIds() }
+    val activeWidgetIndex = activeWidgetIds.indexOf(selectedConfigId)
+    val widgetDisplayLabel = if (activeWidgetIndex != -1) {
+        "Widget ${activeWidgetIndex + 1} (#$selectedConfigId)"
+    } else {
+        "Profile (#$selectedConfigId)"
+    }
+
     val pagerState = rememberPagerState(
         initialPage = if (selectedCityIndex in savedCities.indices) selectedCityIndex else 0,
         pageCount = { savedCities.size }
     )
 
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    val handlePollenTap: () -> Unit = {
+        selectedSectionTab = 0
+        coroutineScope.launch {
+            try {
+                // Scroll to PollenRadarCard
+                listState.animateScrollToItem(3)
+            } catch (_: Exception) {}
+        }
+        android.widget.Toast.makeText(context, "Pollen details loaded: Alder, birch, grass & weed levels active.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(initialSection, initialWidgetId) {
+        if (initialWidgetId != null && initialWidgetId > 0) {
+            viewModel.selectWidgetConfig(initialWidgetId)
+            showCustomizerSheet = true
+        } else if (initialSection == "customizer") {
+            showCustomizerSheet = true
+        } else if (initialSection == "pollen") {
+            handlePollenTap()
+        }
+    }
+
     val handleTapTarget: (com.example.data.model.TapTarget) -> Unit = { target ->
+        android.widget.Toast.makeText(context, "Widget Tap Action: ${target.label} triggered!", android.widget.Toast.LENGTH_LONG).show()
         when (target) {
             com.example.data.model.TapTarget.OPEN_APP -> {
                 selectedSectionTab = 0
@@ -149,6 +188,9 @@ fun MainScreen(
                 } catch (_: Exception) {
                     selectedSectionTab = 0
                 }
+            }
+            com.example.data.model.TapTarget.TOGGLE_UNIT -> {
+                viewModel.toggleTemperatureUnit()
             }
         }
     }
@@ -262,32 +304,10 @@ fun MainScreen(
                 ),
                 modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCustomizerSheet = true },
-                containerColor = Color(0xFF38BDF8),
-                contentColor = Color(0xFF0F172A),
-                shape = CircleShape,
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .testTag("fab_customize")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Widgets, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Customize",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            }
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -306,7 +326,7 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Live Preview",
+                            text = "Live Preview — $widgetDisplayLabel",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color(0xFF38BDF8),
                                 fontWeight = FontWeight.Bold,
@@ -332,22 +352,36 @@ fun MainScreen(
                             .clip(RoundedCornerShape(32.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp))
                     ) {
-                        // Wallpaper Background
+                        // Wallpaper Background (Hardware-accelerated shader gradients)
                         when (wallpaperPreset) {
                             0 -> {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_wallpaper_scenic),
-                                    contentDescription = "Scenic Sunset Wallpaper",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFFF59E0B),
+                                                    Color(0xFFE11D48),
+                                                    Color(0xFF4C1D95)
+                                                )
+                                            )
+                                        )
                                 )
                             }
                             1 -> {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_wallpaper_dark),
-                                    contentDescription = "Dark Neon Wallpaper",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFF3B82F6),
+                                                    Color(0xFF6366F1),
+                                                    Color(0xFF0F172A)
+                                                )
+                                            )
+                                        )
                                 )
                             }
                             2 -> {
@@ -412,69 +446,22 @@ fun MainScreen(
                                 onToggleUnit = { viewModel.toggleTemperatureUnit() },
                                 onOpenDetails = { handleTapTarget(widgetConfig.tapWeatherAction) },
                                 onTapClock = { handleTapTarget(widgetConfig.tapClockAction) },
-                                onTapDate = { handleTapTarget(widgetConfig.tapDateAction) },
+                                onTapDate = { handleTapTarget(widgetConfig.tapClockAction) },
                                 onRefresh = { viewModel.refreshWeather() },
                                 isRefreshing = isLoadingWeather,
+                                onTapPollen = {
+                                    if (widgetConfig.tapPollenAction == com.example.data.model.TapTarget.OPEN_APP) {
+                                        handlePollenTap()
+                                    } else {
+                                        handleTapTarget(widgetConfig.tapPollenAction)
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Wallpaper Switcher Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Wallpaper:",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color.White.copy(alpha = 0.6f),
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                        WallpaperCard(
-                            label = "Sunset",
-                            brush = Brush.verticalGradient(listOf(Color(0xFFF97316), Color(0xFFEA580C))),
-                            isSelected = wallpaperPreset == 0,
-                            onClick = { viewModel.setWallpaperPreset(0) }
-                        )
-                        WallpaperCard(
-                            label = "Neon Dark",
-                            brush = Brush.verticalGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4C1D95))),
-                            isSelected = wallpaperPreset == 1,
-                            onClick = { viewModel.setWallpaperPreset(1) }
-                        )
-                        WallpaperCard(
-                            label = "OLED Black",
-                            brush = Brush.verticalGradient(listOf(Color.Black, Color.Black)),
-                            isSelected = wallpaperPreset == 2,
-                            onClick = { viewModel.setWallpaperPreset(2) }
-                        )
-                        WallpaperCard(
-                            label = "Frost Light",
-                            brush = Brush.verticalGradient(listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))),
-                            isSelected = wallpaperPreset == 3,
-                            onClick = { viewModel.setWallpaperPreset(3) }
-                        )
-                        WallpaperCard(
-                            label = "Aurora",
-                            brush = Brush.verticalGradient(listOf(Color(0xFF10B981), Color(0xFF064E3B))),
-                            isSelected = wallpaperPreset == 4,
-                            onClick = { viewModel.setWallpaperPreset(4) }
-                        )
-                        WallpaperCard(
-                            label = "Cyber Cyan",
-                            brush = Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0369A1))),
-                            isSelected = wallpaperPreset == 5,
-                            onClick = { viewModel.setWallpaperPreset(5) }
-                        )
-                    }
                 }
             }
 
@@ -584,9 +571,22 @@ fun MainScreen(
 
     // Widget Customizer Bottom Sheet
     if (showCustomizerSheet) {
+        // Auto-select the first active widget ID if we opened manually (initialWidgetId is null/invalid)
+        // AND the selected config ID is still the default/placeholder (1)
+        androidx.compose.runtime.LaunchedEffect(showCustomizerSheet) {
+            if ((initialWidgetId == null || initialWidgetId <= 0) && selectedConfigId == 1 && activeWidgetIds.isNotEmpty()) {
+                viewModel.selectConfigId(activeWidgetIds.first())
+            }
+        }
+
         WidgetCustomizerSheet(
             config = widgetConfig,
             onConfigChanged = { viewModel.updateCustomization(it) },
+            activeWidgetIds = activeWidgetIds,
+            selectedConfigId = selectedConfigId,
+            onSelectedConfigIdChanged = { viewModel.selectConfigId(it) },
+            savedCities = savedCities,
+            allWidgetConfigs = allWidgetConfigs,
             onDismiss = { showCustomizerSheet = false }
         )
     }

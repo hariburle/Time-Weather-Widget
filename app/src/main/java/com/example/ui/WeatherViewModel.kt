@@ -17,6 +17,8 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,14 +31,21 @@ import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = WeatherRepository(application)
 
     val savedCities: StateFlow<List<TimezoneCity>> = repository.savedLocations
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val widgetConfig: StateFlow<WidgetCustomization> = repository.widgetConfig
-        .stateIn(viewModelScope, SharingStarted.Eagerly, WidgetCustomization())
+    private val _selectedConfigId = MutableStateFlow(1)
+    val selectedConfigId: StateFlow<Int> = _selectedConfigId.asStateFlow()
+
+    private val _widgetConfig = MutableStateFlow(WidgetCustomization())
+    val widgetConfig: StateFlow<WidgetCustomization> = _widgetConfig.asStateFlow()
+
+    val allWidgetConfigs: StateFlow<List<WidgetCustomization>> = repository.allWidgetConfigs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _selectedCityIndex = MutableStateFlow(0)
     val selectedCityIndex: StateFlow<Int> = _selectedCityIndex.asStateFlow()
@@ -89,12 +98,37 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        // Sync wallpaper preset from database configuration
+        // Reactively load widget config based on selected config ID
         viewModelScope.launch {
-            widgetConfig.collect { config ->
+            _selectedConfigId.flatMapLatest { id ->
+                repository.getWidgetConfigFlow(id)
+            }.collect { config ->
+                _widgetConfig.value = config
                 _selectedWallpaperPreset.value = config.wallpaperPreset
             }
         }
+    }
+
+    fun getActiveWidgetIds(): List<Int> {
+        return try {
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(getApplication())
+            val thisWidget = android.content.ComponentName(getApplication(), com.example.widget.PixelWeatherWidgetProvider::class.java)
+            appWidgetManager.getAppWidgetIds(thisWidget).toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun selectConfigId(id: Int) {
+        _selectedConfigId.value = id
+    }
+
+    fun selectWidgetConfig(id: Int) {
+        _selectedConfigId.value = id
+    }
+
+    suspend fun getWidgetCustomizationDirect(id: Int): WidgetCustomization {
+        return repository.getWidgetConfigDirect(id)
     }
 
     fun selectCity(index: Int) {
@@ -114,8 +148,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateCustomization(config: WidgetCustomization) {
+        _widgetConfig.value = config
+        _selectedWallpaperPreset.value = config.wallpaperPreset
         viewModelScope.launch {
-            repository.saveConfig(config)
+            repository.saveConfigForId(_selectedConfigId.value, config)
         }
     }
 

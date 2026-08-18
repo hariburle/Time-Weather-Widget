@@ -32,7 +32,7 @@ class ExampleRobolectricTest {
 
     assertEquals("20°C", celsiusStr)
     assertEquals("68°F", fahrenheitStr)
-    assertEquals("20°C · 68°F", bothStr)
+    assertEquals("20°C = 68°F", bothStr)
   }
 
   @Test

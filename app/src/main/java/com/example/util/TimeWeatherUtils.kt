@@ -108,7 +108,7 @@ object TimeWeatherUtils {
         return when (unit) {
             TemperatureUnit.CELSIUS -> "${Math.round(tempC)}°C"
             TemperatureUnit.FAHRENHEIT -> "${Math.round(tempF)}°F"
-            TemperatureUnit.BOTH -> "${Math.round(tempC)}°C · ${Math.round(tempF)}°F"
+            TemperatureUnit.BOTH -> "${Math.round(tempC)}°C = ${Math.round(tempF)}°F"
         }
     }
 
@@ -120,7 +120,7 @@ object TimeWeatherUtils {
         return when (unit) {
             TemperatureUnit.CELSIUS -> "${Math.round(tempC)}°"
             TemperatureUnit.FAHRENHEIT -> "${Math.round(tempF)}°"
-            TemperatureUnit.BOTH -> "${Math.round(tempC)}° / ${Math.round(tempF)}°"
+            TemperatureUnit.BOTH -> "${Math.round(tempC)}° = ${Math.round(tempF)}°"
         }
     }
 

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Public
@@ -36,16 +36,30 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.model.GeocodingResultDto
 import com.example.data.model.TimezoneCity
+
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun CitySearchDialog(
@@ -60,7 +74,22 @@ fun CitySearchDialog(
     onUseCurrentLocation: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    val safeDismiss = {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        onDismiss()
+    }
+
+    Dialog(
+        onDismissRequest = safeDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = true
+        )
+    ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = Color(0xFF131B26),
@@ -87,7 +116,7 @@ fun CitySearchDialog(
                             color = Color.White
                         )
                     )
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = safeDismiss) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Close",
@@ -98,74 +127,69 @@ fun CitySearchDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // GPS Current Location Pill
+                // Single-line combined Search & GPS panel
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF38BDF8).copy(alpha = 0.15f))
-                        .clickable {
-                            onUseCurrentLocation()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .testTag("use_gps_location_button"),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.MyLocation,
-                        contentDescription = "GPS Location",
-                        tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(20.dp)
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = onQueryChanged,
+                        placeholder = { Text("Search city (e.g. Zurich)...", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF38BDF8))
+                        },
+                        trailingIcon = {
+                            if (isSearching) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color(0xFF38BDF8),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                            }
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF38BDF8),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+                            cursorColor = Color(0xFF38BDF8)
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("city_search_input")
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "Detect Current GPS Location",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                        Text(
-                            text = "Updates local weather & pollen automatically",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF38BDF8)
-                            )
+
+                    // GPS Current Location Button (Icon only to save space)
+                    IconButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onUseCurrentLocation()
+                        },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF38BDF8).copy(alpha = 0.15f))
+                            .testTag("use_gps_location_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MyLocation,
+                            contentDescription = "GPS Location",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Search Input Field
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onQueryChanged,
-                    placeholder = { Text("Search city (e.g. Zurich, Sydney)...", color = Color.White.copy(alpha = 0.5f)) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF38BDF8))
-                    },
-                    trailingIcon = {
-                        if (isSearching) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = Color(0xFF38BDF8),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF38BDF8),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                        cursorColor = Color(0xFF38BDF8)
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("city_search_input")
-                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -193,6 +217,8 @@ fun CitySearchDialog(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF1E293B))
                                     .clickable {
+                                        keyboardController?.hide()
+                                        focusManager.clearFocus()
                                         onCitySelected(result)
                                     }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -233,14 +259,19 @@ fun CitySearchDialog(
                                 )
                             )
                         }
-                        items(savedCities) { city ->
+                        items(savedCities, key = { it.id }) { city ->
                             val index = savedCities.indexOf(city)
                             val hasCurrentLocation = savedCities.firstOrNull()?.isCurrentLocation == true
                             val startReorderIndex = if (hasCurrentLocation) 1 else 0
 
+                            var dragOffsetY by remember(city.id) { mutableStateOf(0f) }
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer {
+                                        translationY = dragOffsetY
+                                    }
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF1E293B))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -251,13 +282,45 @@ fun CitySearchDialog(
                                     modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Public,
-                                        contentDescription = null,
-                                        tint = if (city.isCurrentLocation) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    // Drag handle or current location icon
+                                    if (!city.isCurrentLocation) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DragHandle,
+                                            contentDescription = "Long-press & drag to reorder",
+                                            tint = Color.White.copy(alpha = 0.4f),
+                                            modifier = Modifier
+                                                .padding(end = 8.dp)
+                                                .size(22.dp)
+                                                .pointerInput(index) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = { dragOffsetY = 0f },
+                                                        onDrag = { change, dragAmount ->
+                                                            change.consume()
+                                                            dragOffsetY += dragAmount.y
+                                                            val threshold = 100f
+                                                            if (dragOffsetY > threshold && index < savedCities.size - 1) {
+                                                                onMoveCity(index, index + 1)
+                                                                dragOffsetY = 0f
+                                                            } else if (dragOffsetY < -threshold && index > startReorderIndex) {
+                                                                onMoveCity(index, index - 1)
+                                                                dragOffsetY = 0f
+                                                            }
+                                                        },
+                                                        onDragEnd = { dragOffsetY = 0f },
+                                                        onDragCancel = { dragOffsetY = 0f }
+                                                    )
+                                                }
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.Public,
+                                            contentDescription = null,
+                                            tint = Color(0xFF38BDF8),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+
                                     Column {
                                         Text(
                                             text = city.name + if (city.isCurrentLocation) " (Current)" else "",
@@ -276,44 +339,6 @@ fun CitySearchDialog(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (!city.isCurrentLocation) {
-                                        // Move Up Button
-                                        if (index > startReorderIndex) {
-                                            IconButton(
-                                                onClick = { onMoveCity(index, index - 1) },
-                                                modifier = Modifier.size(28.dp).testTag("move_up_${city.name}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.ArrowUpward,
-                                                    contentDescription = "Move city up",
-                                                    tint = Color(0xFF38BDF8),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        } else {
-                                            Spacer(modifier = Modifier.size(28.dp))
-                                        }
-
-                                        // Move Down Button
-                                        if (index < savedCities.size - 1) {
-                                            IconButton(
-                                                onClick = { onMoveCity(index, index + 1) },
-                                                modifier = Modifier.size(28.dp).testTag("move_down_${city.name}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.ArrowDownward,
-                                                    contentDescription = "Move city down",
-                                                    tint = Color(0xFF38BDF8),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        } else {
-                                            Spacer(modifier = Modifier.size(28.dp))
-                                        }
-
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                    }
-
                                     if (!city.isCurrentLocation && savedCities.size > 1) {
                                         IconButton(
                                             onClick = { onDeleteCity(city.id) },

@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +17,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -35,12 +47,20 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BorderStyle
@@ -49,6 +69,7 @@ import com.example.data.model.ClockFormat
 import com.example.data.model.TapTarget
 import com.example.data.model.TempFontWeight
 import com.example.data.model.TemperatureUnit
+import com.example.data.model.TimezoneCity
 import com.example.data.model.WidgetCustomization
 import com.example.data.model.WidgetLayoutFormat
 
@@ -57,9 +78,17 @@ import com.example.data.model.WidgetLayoutFormat
 fun WidgetCustomizerSheet(
     config: WidgetCustomization,
     onConfigChanged: (WidgetCustomization) -> Unit,
+    activeWidgetIds: List<Int>,
+    selectedConfigId: Int,
+    onSelectedConfigIdChanged: (Int) -> Unit,
+    savedCities: List<TimezoneCity> = emptyList(),
+    allWidgetConfigs: List<WidgetCustomization> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
+    
+    val activeConfigsMap = remember(allWidgetConfigs) { allWidgetConfigs.associateBy { it.configId } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -104,6 +133,161 @@ fun WidgetCustomizerSheet(
                         contentDescription = "Close",
                         tint = Color.White.copy(alpha = 0.7f)
                     )
+                }
+            }
+
+            // Widget Instance Selector Row (Displayed only when user has multiple active widgets on their launcher)
+            if (activeWidgetIds.size > 1) {
+                Spacer(modifier = Modifier.height(16.dp))
+                SectionHeader(title = "SELECT WIDGET INSTANCE TO CONFIGURE", icon = Icons.Filled.Widgets)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    activeWidgetIds.forEachIndexed { index, id ->
+                        val isSelected = selectedConfigId == id
+                        val widgetConfigForId = activeConfigsMap[id] ?: WidgetCustomization(configId = id)
+                        
+                        // Look up the city name for this specific widget configuration
+                        val city = if (widgetConfigForId.assignedCityId == 0L) {
+                            savedCities.firstOrNull { it.isCurrentLocation } ?: savedCities.firstOrNull()
+                        } else {
+                            savedCities.firstOrNull { it.id == widgetConfigForId.assignedCityId }
+                        }
+                        val cityName = city?.name ?: "Primary Location"
+
+                        val labelText = if (widgetConfigForId.widgetNickname.isNotBlank()) {
+                            widgetConfigForId.widgetNickname
+                        } else {
+                            "Widget ${index + 1}: $cityName"
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) Color(0xFF0284C7).copy(alpha = 0.25f) else Color(0xFF1E293B))
+                                .border(
+                                    1.dp,
+                                    if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.08f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onSelectedConfigIdChanged(id) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF10B981))
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = labelText,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                                            fontSize = 13.sp
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                                Text(
+                                    text = "${widgetConfigForId.layoutFormat.label} (#$id)",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.8f) else Color.White.copy(alpha = 0.5f),
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Assigned Location Selection Section with Dropdown
+            SectionHeader(title = "ASSIGNED LOCATION", icon = Icons.Filled.Public)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            var expandedLocationDropdown by remember { mutableStateOf(false) }
+            val selectedCity = if (config.assignedCityId == 0L) {
+                null
+            } else {
+                savedCities.firstOrNull { it.id == config.assignedCityId }
+            }
+            val selectedLocationLabel = selectedCity?.name ?: "📍 Auto (Current City)"
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1E293B))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .clickable { expandedLocationDropdown = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = selectedLocationLabel,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = "Expand Location Options",
+                            tint = Color.White.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = expandedLocationDropdown,
+                    onDismissRequest = { expandedLocationDropdown = false },
+                    modifier = Modifier
+                        .fillMaxWidth(0.85f)
+                        .background(Color(0xFF1E293B))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "📍 Auto (Current City)",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = Color.White, fontWeight = FontWeight.Bold)
+                            )
+                        },
+                        onClick = {
+                            onConfigChanged(config.copy(assignedCityId = 0L))
+                            expandedLocationDropdown = false
+                        }
+                    )
+                    savedCities.forEach { city ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    city.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
+                                )
+                            },
+                            onClick = {
+                                onConfigChanged(config.copy(assignedCityId = city.id))
+                                expandedLocationDropdown = false
+                            }
+                        )
+                    }
                 }
             }
 
@@ -161,6 +345,117 @@ fun WidgetCustomizerSheet(
                 }
             }
 
+            // Rolex Specific Dial Themes when ANALOG_DIAL is chosen
+            if (config.layoutFormat == WidgetLayoutFormat.ANALOG_DIAL) {
+                Spacer(modifier = Modifier.height(16.dp))
+                SectionHeader(title = "ROLEX OYSTER DIAL THEME", icon = Icons.Filled.Watch)
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val rolexThemes = listOf(
+                        Triple(0, "Emerald Submariner", listOf(Color(0xFF064E3B), Color(0xFF022C22), Color(0xFFFBBF24))),
+                        Triple(1, "Onyx Daytona", listOf(Color(0xFF1E293B), Color(0xFF0F172A), Color(0xFFE2E8F0))),
+                        Triple(2, "Presidential Royal", listOf(Color(0xFF1E1B4B), Color(0xFF0F172A), Color(0xFFF472B6))),
+                        Triple(3, "Arctic Explorer", listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0), Color(0xFF334155))),
+                        Triple(4, "Crimson Cosmograph", listOf(Color(0xFF450A0A), Color(0xFF1C1917), Color(0xFFFBBF24)))
+                    )
+
+                    rolexThemes.forEach { (themeId, themeName, palette) ->
+                        val isThemeSelected = config.rolexDialTheme == themeId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isThemeSelected) Color(0xFF0284C7).copy(alpha = 0.2f) else Color(0xFF1E293B))
+                                .border(1.dp, if (isThemeSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                                .clickable { onConfigChanged(config.copy(rolexDialTheme = themeId)) }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.radialGradient(palette.take(2)))
+                                        .border(1.5.dp, palette[2], CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = themeName,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isThemeSelected) Color(0xFF38BDF8) else Color.White,
+                                        fontSize = 14.sp
+                                    )
+                                )
+                            }
+                            if (isThemeSelected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Surface Opacity Slider (nested with Layout Style)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1E293B))
+                    .padding(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Surface Opacity",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                    )
+                    Text(
+                        text = "${config.opacityPercent}%",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF38BDF8)
+                        )
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Slider(
+                    value = config.opacityPercent.toFloat(),
+                    onValueChange = { onConfigChanged(config.copy(opacityPercent = it.toInt())) },
+                    valueRange = 0f..80f,
+                    steps = 7,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFF38BDF8),
+                        activeTrackColor = Color(0xFF38BDF8),
+                        inactiveTrackColor = Color.White.copy(alpha = 0.12f)
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("transparency_slider")
+                )
+                Text(
+                    text = if (config.opacityPercent == 0) "Pure Minimalist Transparent" else "Frosted Acrylic Glass with adaptive gradient",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 10.sp
+                    )
+                )
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
 
             // 2. Theme & Color Preset Selector
@@ -171,21 +466,24 @@ fun WidgetCustomizerSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "Sunset Glow",
                         isSelected = config.wallpaperPreset == 0,
+                        colors = listOf(Color(0xFFF97316), Color(0xFFEA580C)),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 0)) },
                         modifier = Modifier.weight(1f)
                     )
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "Neon Dark",
                         isSelected = config.wallpaperPreset == 1,
+                        colors = listOf(Color(0xFF8B5CF6), Color(0xFF4C1D95)),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 1)) },
                         modifier = Modifier.weight(1f)
                     )
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "OLED Black",
                         isSelected = config.wallpaperPreset == 2,
+                        colors = listOf(Color.Black),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 2)) },
                         modifier = Modifier.weight(1f)
                     )
@@ -194,21 +492,24 @@ fun WidgetCustomizerSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "Frost Light",
                         isSelected = config.wallpaperPreset == 3,
+                        colors = listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8)),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 3)) },
                         modifier = Modifier.weight(1f)
                     )
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "Aurora Green",
                         isSelected = config.wallpaperPreset == 4,
+                        colors = listOf(Color(0xFF10B981), Color(0xFF064E3B)),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 4)) },
                         modifier = Modifier.weight(1f)
                     )
-                    UnitOptionChip(
+                    ColorPresetChip(
                         title = "Cyber Cyan",
                         isSelected = config.wallpaperPreset == 5,
+                        colors = listOf(Color(0xFF38BDF8), Color(0xFF0369A1)),
                         onClick = { onConfigChanged(config.copy(wallpaperPreset = 5)) },
                         modifier = Modifier.weight(1f)
                     )
@@ -225,10 +526,24 @@ fun WidgetCustomizerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ClockFontStyle.entries.forEach { style ->
+                    val fontFamily = when (style) {
+                        ClockFontStyle.EDITORIAL_SERIF -> FontFamily.Serif
+                        ClockFontStyle.MONO_GRID -> FontFamily.Monospace
+                        ClockFontStyle.PIXEL_SANS -> FontFamily.SansSerif
+                        ClockFontStyle.ULTRA_LIGHT -> FontFamily.SansSerif
+                    }
+                    val fontWeight = when (style) {
+                        ClockFontStyle.ULTRA_LIGHT -> FontWeight.ExtraLight
+                        ClockFontStyle.EDITORIAL_SERIF -> FontWeight.Normal
+                        ClockFontStyle.MONO_GRID -> FontWeight.SemiBold
+                        ClockFontStyle.PIXEL_SANS -> FontWeight.Light
+                    }
                     UnitOptionChip(
                         title = style.label,
                         isSelected = config.clockFontStyle == style,
                         onClick = { onConfigChanged(config.copy(clockFontStyle = style)) },
+                        fontFamily = fontFamily,
+                        fontWeight = fontWeight,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -246,9 +561,9 @@ fun WidgetCustomizerSheet(
                     onSelected = { onConfigChanged(config.copy(tapClockAction = it)) }
                 )
                 TapActionConfigRow(
-                    targetTitle = "Date Tap Action",
-                    currentTarget = config.tapDateAction,
-                    onSelected = { onConfigChanged(config.copy(tapDateAction = it)) }
+                    targetTitle = "Pollen Tap Action",
+                    currentTarget = config.tapPollenAction,
+                    onSelected = { onConfigChanged(config.copy(tapPollenAction = it)) }
                 )
                 TapActionConfigRow(
                     targetTitle = "Weather Tap Action",
@@ -300,29 +615,6 @@ fun WidgetCustomizerSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 6. Surface Opacity Slider
-            SectionHeader(title = "SURFACE OPACITY (${config.opacityPercent}%)")
-            Text(
-                text = if (config.opacityPercent == 0) "Pure Minimalist Transparent" else "Frosted Acrylic Glass with adaptive gradient",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color.White.copy(alpha = 0.6f)
-                )
-            )
-            Slider(
-                value = config.opacityPercent.toFloat(),
-                onValueChange = { onConfigChanged(config.copy(opacityPercent = it.toInt())) },
-                valueRange = 0f..80f,
-                steps = 7,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFF38BDF8),
-                    activeTrackColor = Color(0xFF38BDF8),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.12f)
-                ),
-                modifier = Modifier.fillMaxWidth().testTag("transparency_slider")
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             // 7. Temperature Units & Clock Format
             SectionHeader(title = "TEMPERATURE UNIT & FORMAT")
             Spacer(modifier = Modifier.height(8.dp))
@@ -343,7 +635,7 @@ fun WidgetCustomizerSheet(
                     modifier = Modifier.weight(1f)
                 )
                 UnitOptionChip(
-                    title = "Dual (°C · °F)",
+                    title = "Dual (°C = °F)",
                     isSelected = config.temperatureUnit == TemperatureUnit.BOTH,
                     onClick = { onConfigChanged(config.copy(temperatureUnit = TemperatureUnit.BOTH)) },
                     modifier = Modifier.weight(1f)
@@ -525,7 +817,9 @@ private fun UnitOptionChip(
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontFamily: FontFamily? = null,
+    fontWeight: FontWeight? = null
 ) {
     Box(
         modifier = modifier
@@ -544,7 +838,8 @@ private fun UnitOptionChip(
             text = title,
             style = MaterialTheme.typography.labelSmall.copy(
                 color = if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.8f),
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                fontWeight = fontWeight ?: (if (isSelected) FontWeight.Bold else FontWeight.Normal),
+                fontFamily = fontFamily
             ),
             maxLines = 1
         )
@@ -592,3 +887,54 @@ private fun ToggleOptionRow(
         )
     }
 }
+
+@Composable
+private fun ColorPresetChip(
+    title: String,
+    isSelected: Boolean,
+    colors: List<Color>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.2f) else Color(0xFF1E293B))
+            .border(
+                1.dp,
+                if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.1f),
+                RoundedCornerShape(12.dp)
+            )
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (colors.size > 1) {
+                            Brush.sweepGradient(colors)
+                        } else {
+                            Brush.verticalGradient(listOf(colors.first(), colors.first()))
+                        }
+                    )
+                    .border(0.5.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.8f),
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                ),
+                maxLines = 1
+            )
+        }
+    }
+}
+

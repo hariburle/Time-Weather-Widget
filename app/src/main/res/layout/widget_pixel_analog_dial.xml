@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Luxury Rolex Oyster Style Analog Dial Widget Layout (Square Geometry) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Adaptive Background Image for Custom Opacity Support -->
+    <ImageView
+        android:id="@+id/widget_background_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_glass" />
+
+    <!-- Centered Square Luxury Circular Watch Dial -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:padding="8dp">
+
+        <!-- Outer Bezel & Sunburst Dial Plate -->
+        <FrameLayout
+            android:id="@+id/widget_dial_bezel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_rolex_dial_0">
+
+            <!-- Dial Information Content Container (Strictly within circular dial) -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="8dp">
+
+                <!-- Center Analog Clock Hands Overlaid with Custom Rolex Face & Hands (Placed at the back to allow complications to receive touch events) -->
+                <AnalogClock
+                    android:id="@+id/widget_analog_clock"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_centerInParent="true"
+                    android:dial="@drawable/bg_rolex_dial_ticks"
+                    android:hand_hour="@drawable/ic_rolex_hand_hour"
+                    android:hand_minute="@drawable/ic_rolex_hand_minute" />
+
+                <!-- 12 O'CLOCK: Rolex Coronet + City & Brand Header -->
+                <LinearLayout
+                    android:id="@+id/widget_dial_top_block"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentTop="true"
+                    android:layout_centerHorizontal="true"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/widget_dial_crown"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/ic_rolex_crown"
+                        android:contentDescription="Rolex Coronet" />
+
+                    <TextView
+                        android:id="@+id/widget_city_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="SAN FRANCISCO"
+                        android:textColor="#FDE047"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.08"
+                        android:singleLine="true"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/widget_oyster_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="OYSTER PERPETUAL"
+                        android:textColor="#94A3B8"
+                        android:textSize="7sp"
+                        android:letterSpacing="0.12"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <!-- 3 O'CLOCK: Magnified Cyclops Date Window -->
+                <LinearLayout
+                    android:id="@+id/widget_date_cyclops"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    android:layout_centerVertical="true"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_rolex_date_window"
+                    android:gravity="center"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp"
+                    android:orientation="vertical">
+
+                    <TextClock
+                        android:id="@+id/widget_date_clock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:format12Hour="d MMM"
+                        android:format24Hour="d MMM"
+                        android:textColor="#0F172A"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <!-- 9 O'CLOCK: Digital Time / GMT Sub-Indicator -->
+                <LinearLayout
+                    android:id="@+id/widget_time_subdial"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_rolex_subdial"
+                    android:gravity="center"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp"
+                    android:orientation="vertical">
+
+                    <TextClock
+                        android:id="@+id/widget_time_clock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:format12Hour="h:mm a"
+                        android:format24Hour="HH:mm"
+                        android:textColor="#FDE047"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <!-- 6 O'CLOCK: Weather Complication Subdial -->
+                <LinearLayout
+                    android:id="@+id/widget_dial_bottom_block"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentBottom="true"
+                    android:layout_centerHorizontal="true"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <!-- Live Temperature -->
+                    <TextView
+                        android:id="@+id/widget_temp_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="72°"
+                        android:textColor="#FFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:singleLine="true" />
+
+                    <!-- Weather Condition & Emoji -->
+                    <TextView
+                        android:id="@+id/widget_condition_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="☀️ Clear Sky"
+                        android:textColor="#CBD5E1"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:singleLine="true"
+                        android:ellipsize="end" />
+
+                    <!-- Chronometer / Pollen Certification -->
+                    <TextView
+                        android:id="@+id/widget_pollen_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="🌿 Pollen: Low"
+                        android:textColor="#34D399"
+                        android:textSize="7.5sp"
+                        android:letterSpacing="0.05"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+            </RelativeLayout>
+        </FrameLayout>
+
+        <!-- Corner Quick Actions (Widget Config & Live Refresh) -->
+        <ImageView
+            android:id="@+id/widget_settings_btn"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="top|start"
+            android:layout_margin="4dp"
+            android:src="@drawable/ic_widget_settings"
+            android:padding="1dp"
+            android:contentDescription="Configure this widget" />
+
+        <ImageView
+            android:id="@+id/widget_refresh_btn"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:src="@drawable/ic_widget_refresh"
+            android:padding="1dp"
+            android:contentDescription="Refresh weather" />
+    </FrameLayout>
+</FrameLayout>

@@ -63,8 +63,8 @@ data class WidgetConfigEntity(
     val borderStyle: String = BorderStyle.GLASS_BORDER.name,
     val layoutFormat: String = "EXPANDED_HERO",
     val clockFontStyle: String = "PIXEL_SANS",
-    val tapClockAction: String = "SYSTEM_CLOCK",
-    val tapDateAction: String = "SYSTEM_CALENDAR",
+    val tapClockAction: String = "OPEN_APP",
+    val tapPollenAction: String = "OPEN_APP",
     val tapWeatherAction: String = "OPEN_APP",
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
@@ -75,10 +75,14 @@ data class WidgetConfigEntity(
     val showPrecipSummary: Boolean = true,
     val cornerRadiusDp: Int = 28,
     val fontStyleName: String = "Pixel Modern",
-    val wallpaperPreset: Int = 0
+    val wallpaperPreset: Int = 0,
+    val widgetNickname: String = "",
+    val assignedCityId: Long = 0,
+    val rolexDialTheme: Int = 0
 ) {
     fun toDomain(): WidgetCustomization {
         return WidgetCustomization(
+            configId = configId,
             style = try { WidgetStyle.valueOf(style) } catch (_: Exception) { WidgetStyle.FROSTED_GLASS },
             opacityPercent = opacityPercent,
             temperatureUnit = try { TemperatureUnit.valueOf(temperatureUnit) } catch (_: Exception) { TemperatureUnit.CELSIUS },
@@ -87,8 +91,8 @@ data class WidgetConfigEntity(
             borderStyle = try { BorderStyle.valueOf(borderStyle) } catch (_: Exception) { BorderStyle.GLASS_BORDER },
             layoutFormat = try { com.example.data.model.WidgetLayoutFormat.valueOf(layoutFormat) } catch (_: Exception) { com.example.data.model.WidgetLayoutFormat.EXPANDED_HERO },
             clockFontStyle = try { com.example.data.model.ClockFontStyle.valueOf(clockFontStyle) } catch (_: Exception) { com.example.data.model.ClockFontStyle.PIXEL_SANS },
-            tapClockAction = try { com.example.data.model.TapTarget.valueOf(tapClockAction) } catch (_: Exception) { com.example.data.model.TapTarget.SYSTEM_CLOCK },
-            tapDateAction = try { com.example.data.model.TapTarget.valueOf(tapDateAction) } catch (_: Exception) { com.example.data.model.TapTarget.SYSTEM_CALENDAR },
+            tapClockAction = try { com.example.data.model.TapTarget.valueOf(tapClockAction) } catch (_: Exception) { com.example.data.model.TapTarget.OPEN_APP },
+            tapPollenAction = try { com.example.data.model.TapTarget.valueOf(tapPollenAction) } catch (_: Exception) { com.example.data.model.TapTarget.OPEN_APP },
             tapWeatherAction = try { com.example.data.model.TapTarget.valueOf(tapWeatherAction) } catch (_: Exception) { com.example.data.model.TapTarget.OPEN_APP },
             showSeconds = showSeconds,
             showPollenBadge = showPollenBadge,
@@ -99,14 +103,17 @@ data class WidgetConfigEntity(
             showPrecipSummary = showPrecipSummary,
             cornerRadiusDp = cornerRadiusDp,
             fontStyleName = fontStyleName,
-            wallpaperPreset = wallpaperPreset
+            wallpaperPreset = wallpaperPreset,
+            widgetNickname = widgetNickname,
+            assignedCityId = assignedCityId,
+            rolexDialTheme = rolexDialTheme
         )
     }
 
     companion object {
-        fun fromDomain(customization: WidgetCustomization): WidgetConfigEntity {
+        fun fromDomain(customization: WidgetCustomization, configId: Int = customization.configId): WidgetConfigEntity {
             return WidgetConfigEntity(
-                configId = 1,
+                configId = configId,
                 style = customization.style.name,
                 opacityPercent = customization.opacityPercent,
                 temperatureUnit = customization.temperatureUnit.name,
@@ -116,7 +123,7 @@ data class WidgetConfigEntity(
                 layoutFormat = customization.layoutFormat.name,
                 clockFontStyle = customization.clockFontStyle.name,
                 tapClockAction = customization.tapClockAction.name,
-                tapDateAction = customization.tapDateAction.name,
+                tapPollenAction = customization.tapPollenAction.name,
                 tapWeatherAction = customization.tapWeatherAction.name,
                 showSeconds = customization.showSeconds,
                 showPollenBadge = customization.showPollenBadge,
@@ -127,7 +134,10 @@ data class WidgetConfigEntity(
                 showPrecipSummary = customization.showPrecipSummary,
                 cornerRadiusDp = customization.cornerRadiusDp,
                 fontStyleName = customization.fontStyleName,
-                wallpaperPreset = customization.wallpaperPreset
+                wallpaperPreset = customization.wallpaperPreset,
+                widgetNickname = customization.widgetNickname,
+                assignedCityId = customization.assignedCityId,
+                rolexDialTheme = customization.rolexDialTheme
             )
         }
     }

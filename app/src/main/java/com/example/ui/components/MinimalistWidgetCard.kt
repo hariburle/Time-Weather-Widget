@@ -87,6 +87,7 @@ fun MinimalistWidgetCard(
     onTapDate: () -> Unit = {},
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
+    onTapPollen: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (cities.isEmpty()) return
@@ -261,7 +262,8 @@ fun MinimalistWidgetCard(
                     onTapClock = onTapClock,
                     onTapDate = onTapDate,
                     onRefresh = onRefresh,
-                    isRefreshing = isRefreshing
+                    isRefreshing = isRefreshing,
+                    onTapPollen = onTapPollen
                 )
             }
             WidgetLayoutFormat.INLINE_STRIP -> {
@@ -354,7 +356,8 @@ private fun HeroWidgetLayout(
     onTapClock: () -> Unit,
     onTapDate: () -> Unit,
     onRefresh: () -> Unit,
-    isRefreshing: Boolean
+    isRefreshing: Boolean,
+    onTapPollen: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         // Header Row: City Pill & Action Buttons
@@ -401,6 +404,7 @@ private fun HeroWidgetLayout(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = if (isLightMode) 0.08f else 0.35f))
+                            .clickable { onTapPollen() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Box(
@@ -840,7 +844,7 @@ private fun InlineStripWidgetLayout(
     }
 }
 
-// 3. ANALOG CLOCK & DIAL LAYOUT
+// 3. ANALOG ROLEX DIAL LAYOUT (Square Format with all information inside circular dial)
 @Composable
 private fun AnalogDialWidgetLayout(
     primaryCity: TimezoneCity,
@@ -862,48 +866,72 @@ private fun AnalogDialWidgetLayout(
     onRefresh: () -> Unit,
     isRefreshing: Boolean
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    val dialTheme = widgetConfig.rolexDialTheme
+    val dialGradient = when (dialTheme) {
+        0 -> listOf(Color(0xFF064E3B), Color(0xFF022C22), Color(0xFF011812)) // Emerald Submariner
+        1 -> listOf(Color(0xFF1E293B), Color(0xFF0F172A), Color(0xFF020617)) // Onyx Daytona
+        2 -> listOf(Color(0xFF1E1B4B), Color(0xFF0F172A), Color(0xFF030712)) // Presidential Royal Blue
+        3 -> listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0), Color(0xFFCBD5E1)) // Arctic Explorer
+        4 -> listOf(Color(0xFF450A0A), Color(0xFF1C1917), Color(0xFF000000)) // Crimson Cosmograph
+        else -> listOf(Color(0xFF064E3B), Color(0xFF022C22), Color(0xFF011812))
+    }
+
+    val isLightDial = dialTheme == 3
+    val dialAccentGold = if (isLightDial) Color(0xFFB45309) else Color(0xFFFBBF24)
+    val dialTextPrimary = if (isLightDial) Color(0xFF0F172A) else Color(0xFFFFFFFF)
+    val dialTextSecondary = if (isLightDial) Color(0xFF475569) else Color(0xFFD1D5DB)
+    val dialTextMuted = if (isLightDial) Color(0xFF64748B) else Color(0xFF9CA3AF)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // Minimalist Watchface Dial Canvas
+        // Square Container with Round Rolex Bezel
         Box(
             modifier = Modifier
-                .size(100.dp)
+                .size(280.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = if (isLightMode) 0.3f else 0.08f))
-                .clickable { onTapClock() }
-                .padding(8.dp),
+                .background(Brush.radialGradient(dialGradient))
+                .border(4.dp, Brush.sweepGradient(listOf(Color(0xFFF59E0B), Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFFFEF3C7), Color(0xFFF59E0B))), CircleShape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                .shadow(12.dp, CircleShape)
+                .clickable { onOpenDetails() }
+                .padding(10.dp),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(84.dp)) {
+            // Analog Watch Hands and Dial Marks Canvas
+            Canvas(modifier = Modifier.size(250.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension / 2f
 
-                // Outer Dial Ring
+                // Outer Minute Track Ring
                 drawCircle(
-                    color = primaryTextColor.copy(alpha = 0.2f),
-                    radius = radius,
-                    style = Stroke(width = 2.dp.toPx())
+                    color = dialAccentGold.copy(alpha = 0.4f),
+                    radius = radius - 4.dp.toPx(),
+                    style = Stroke(width = 1.dp.toPx())
                 )
 
-                // Hour Markers (12, 3, 6, 9)
-                for (i in 0 until 12) {
-                    val angle = Math.toRadians((i * 30 - 90).toDouble())
-                    val isMajor = i % 3 == 0
-                    val tickLen = if (isMajor) 8.dp.toPx() else 4.dp.toPx()
-                    val tickWidth = if (isMajor) 2.dp.toPx() else 1.dp.toPx()
+                // 60-Minute Sub-ticks & 12 Major Hour Markers
+                for (i in 0 until 60) {
+                    val angle = Math.toRadians((i * 6 - 90).toDouble())
+                    val isHour = i % 5 == 0
+                    val isQuarter = i % 15 == 0
+                    val tickLen = if (isQuarter) 10.dp.toPx() else if (isHour) 7.dp.toPx() else 3.dp.toPx()
+                    val tickWidth = if (isQuarter) 3.dp.toPx() else if (isHour) 2.dp.toPx() else 0.8.dp.toPx()
+                    val tickColor = if (isHour) dialAccentGold else dialAccentGold.copy(alpha = 0.4f)
+
                     val p1 = Offset(
-                        center.x + (radius - tickLen) * cos(angle).toFloat(),
-                        center.y + (radius - tickLen) * sin(angle).toFloat()
+                        center.x + (radius - 6.dp.toPx() - tickLen) * cos(angle).toFloat(),
+                        center.y + (radius - 6.dp.toPx() - tickLen) * sin(angle).toFloat()
                     )
                     val p2 = Offset(
-                        center.x + radius * cos(angle).toFloat(),
-                        center.y + radius * sin(angle).toFloat()
+                        center.x + (radius - 6.dp.toPx()) * cos(angle).toFloat(),
+                        center.y + (radius - 6.dp.toPx()) * sin(angle).toFloat()
                     )
                     drawLine(
-                        color = if (isMajor) primaryTextColor else primaryTextColor.copy(alpha = 0.4f),
+                        color = tickColor,
                         start = p1,
                         end = p2,
                         strokeWidth = tickWidth,
@@ -911,110 +939,202 @@ private fun AnalogDialWidgetLayout(
                     )
                 }
 
-                // Hour Hand
+                // Hour Hand (Luminescent Rolex Baton Hand)
                 val hourAngle = Math.toRadians(((timeResult.localHour % 12 + timeResult.localMinute / 60f) * 30 - 90).toDouble())
-                val hourHandLen = radius * 0.52f
+                val hourHandLen = radius * 0.48f
                 val hourEnd = Offset(
                     center.x + hourHandLen * cos(hourAngle).toFloat(),
                     center.y + hourHandLen * sin(hourAngle).toFloat()
                 )
                 drawLine(
-                    color = primaryTextColor,
+                    color = Color.White.copy(alpha = 0.85f),
                     start = center,
                     end = hourEnd,
-                    strokeWidth = 3.5.dp.toPx(),
+                    strokeWidth = 4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = dialAccentGold,
+                    start = center,
+                    end = hourEnd,
+                    strokeWidth = 2.dp.toPx(),
                     cap = StrokeCap.Round
                 )
 
-                // Minute Hand
+                // Minute Hand (Luminescent Rolex Needle Hand)
                 val minuteAngle = Math.toRadians((timeResult.localMinute * 6 - 90).toDouble())
-                val minuteHandLen = radius * 0.76f
+                val minuteHandLen = radius * 0.72f
                 val minEnd = Offset(
                     center.x + minuteHandLen * cos(minuteAngle).toFloat(),
                     center.y + minuteHandLen * sin(minuteAngle).toFloat()
                 )
                 drawLine(
-                    color = Color(0xFF38BDF8),
+                    color = Color.White.copy(alpha = 0.85f),
                     start = center,
                     end = minEnd,
-                    strokeWidth = 2.dp.toPx(),
+                    strokeWidth = 3.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = dialAccentGold,
+                    start = center,
+                    end = minEnd,
+                    strokeWidth = 1.5.dp.toPx(),
                     cap = StrokeCap.Round
                 )
 
-                // Center Pin
-                drawCircle(color = Color(0xFF38BDF8), radius = 3.dp.toPx())
-            }
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Digital & Weather Companion Info
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "${primaryCity.name} 📍",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = primaryTextColor
-                    )
-                )
-                Icon(
-                    imageVector = if (timeResult.isDaytime) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
-                    contentDescription = null,
-                    tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFFA78BFA),
-                    modifier = Modifier.size(18.dp)
-                )
+                // Sweeping Gold Center Cap
+                drawCircle(color = dialAccentGold, radius = 4.5.dp.toPx())
+                drawCircle(color = Color(0xFF0F172A), radius = 2.dp.toPx())
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "${timeResult.timeString} ${timeResult.amPmString} · ${timeResult.dateString}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = secondaryTextColor,
-                    fontFamily = clockFontFamily
-                )
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            // Complications inside the circular dial
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = if (isLightMode) 0.35f else 0.08f))
-                    .clickable { onOpenDetails() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .size(240.dp)
+                    .padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = TimeWeatherUtils.formatTemperature(
-                        tempC = primaryWeather.temperatureCelsius,
-                        tempF = primaryWeather.temperatureFahrenheit,
-                        unit = widgetConfig.temperatureUnit
-                    ),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        color = primaryTextColor,
-                        fontWeight = tempWeight
-                    ),
+                // Top: Rolex Crown & City Label (12 o'clock)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { onToggleUnit() }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-                Text(
-                    text = primaryWeather.weatherDescription,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = mutedTextColor
+                        .clickable { onOpenDetails() }
+                        .padding(top = 10.dp)
+                ) {
+                    Text(
+                        text = "👑",
+                        fontSize = 16.sp
                     )
-                )
+                    Text(
+                        text = (primaryCity.name).uppercase(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            color = dialAccentGold,
+                            letterSpacing = 1.5.sp,
+                            fontSize = 12.sp
+                        )
+                    )
+                    Text(
+                        text = "OYSTER PERPETUAL",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = dialTextMuted,
+                            letterSpacing = 1.sp,
+                            fontSize = 8.sp
+                        )
+                    )
+                }
+
+                // Middle Row: Dual-Time Subdial (9 o'clock), Center Temp, and Date Window (3 o'clock)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Subdial (9 o'clock)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.35f))
+                            .border(1.dp, dialAccentGold.copy(alpha = 0.4f), CircleShape)
+                            .clickable { onTapClock() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = timeResult.timeString,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = dialAccentGold,
+                                fontSize = 9.sp,
+                                fontFamily = clockFontFamily
+                            )
+                        )
+                    }
+
+                    // Center: Temperature & Weather Condition
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onToggleUnit() }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = TimeWeatherUtils.formatTemperature(
+                                tempC = primaryWeather.temperatureCelsius,
+                                tempF = primaryWeather.temperatureFahrenheit,
+                                unit = widgetConfig.temperatureUnit
+                            ),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Black,
+                                color = dialTextPrimary,
+                                fontSize = 22.sp
+                            )
+                        )
+                        val emoji = TimeWeatherUtils.getWeatherEmoji(primaryWeather.weatherCode, timeResult.isDaytime)
+                        Text(
+                            text = "$emoji ${primaryWeather.weatherDescription}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = dialTextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 9.sp
+                            ),
+                            maxLines = 1
+                        )
+                    }
+
+                    // Date Cyclops Window (3 o'clock)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White)
+                            .border(1.5.dp, Color(0xFFCBD5E1), RoundedCornerShape(6.dp))
+                            .clickable { onTapDate() }
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = timeResult.dateString.takeLast(6).trim(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0F172A),
+                                fontSize = 10.sp
+                            )
+                        )
+                    }
+                }
+
+                // Bottom: Chronometer & Pollen Badge (6 o'clock)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clickable { onTapDate() }
+                        .padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = "SUPERLATIVE CHRONOMETER",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = dialAccentGold.copy(alpha = 0.9f),
+                            letterSpacing = 0.8.sp,
+                            fontSize = 7.5.sp
+                        )
+                    )
+                    val pollenRisk = primaryWeather.pollen.riskLevel
+                    Text(
+                        text = "🌿 POLLEN: ${pollenRisk.label.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (isLightDial) Color(0xFF047857) else Color(0xFF34D399),
+                            fontSize = 8.sp
+                        )
+                    )
+                }
             }
         }
     }

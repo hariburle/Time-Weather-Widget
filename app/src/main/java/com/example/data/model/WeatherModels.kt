@@ -44,7 +44,8 @@ enum class TapTarget(val label: String, val subtitle: String) {
     OPEN_APP("Skyline Weather App", "Launch app overview"),
     SYSTEM_CLOCK("System Alarm & Clock", "Open clock & timer"),
     SYSTEM_CALENDAR("Google Calendar", "Open agenda & schedule"),
-    REFRESH_DATA("Instant Refresh", "Sync live weather")
+    REFRESH_DATA("Instant Refresh", "Sync live weather"),
+    TOGGLE_UNIT("Toggle Temp Unit", "Switch °C = °F units")
 }
 
 enum class WidgetStyle {
@@ -125,6 +126,7 @@ data class DailyForecast(
 )
 
 data class WidgetCustomization(
+    val configId: Int = 1,
     val style: WidgetStyle = WidgetStyle.FROSTED_GLASS,
     val opacityPercent: Int = 35, // 0 to 80
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
@@ -133,8 +135,8 @@ data class WidgetCustomization(
     val borderStyle: BorderStyle = BorderStyle.GLASS_BORDER,
     val layoutFormat: WidgetLayoutFormat = WidgetLayoutFormat.EXPANDED_HERO,
     val clockFontStyle: ClockFontStyle = ClockFontStyle.PIXEL_SANS,
-    val tapClockAction: TapTarget = TapTarget.SYSTEM_CLOCK,
-    val tapDateAction: TapTarget = TapTarget.SYSTEM_CALENDAR,
+    val tapClockAction: TapTarget = TapTarget.OPEN_APP,
+    val tapPollenAction: TapTarget = TapTarget.OPEN_APP,
     val tapWeatherAction: TapTarget = TapTarget.OPEN_APP,
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
@@ -145,7 +147,10 @@ data class WidgetCustomization(
     val showPrecipSummary: Boolean = true,
     val cornerRadiusDp: Int = 28,
     val fontStyleName: String = "Pixel Modern",
-    val wallpaperPreset: Int = 0 // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost, 4 = Aurora, 5 = Cyber
+    val wallpaperPreset: Int = 0, // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost, 4 = Aurora, 5 = Cyber
+    val widgetNickname: String = "",
+    val assignedCityId: Long = 0, // 0 = Primary/Current location, or specific city ID
+    val rolexDialTheme: Int = 0 // 0 = Onyx & Gold, 1 = Emerald Green, 2 = Royal Navy, 3 = Platinum Silver
 )
 
 // API Data Classes

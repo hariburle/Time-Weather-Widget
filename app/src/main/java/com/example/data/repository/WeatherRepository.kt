@@ -39,8 +39,22 @@ class WeatherRepository(private val context: Context) {
         list.map { it.toDomain() }
     }
 
-    val widgetConfig: Flow<WidgetCustomization> = configDao.getWidgetConfig().map { entity ->
+    val widgetConfig: Flow<WidgetCustomization> = configDao.getWidgetConfig(1).map { entity ->
         entity?.toDomain() ?: WidgetCustomization()
+    }
+
+    val allWidgetConfigs: Flow<List<WidgetCustomization>> = configDao.getAllConfigsFlow().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    fun getWidgetConfigFlow(configId: Int): Flow<WidgetCustomization> {
+        return configDao.getWidgetConfig(configId).map { entity ->
+            entity?.toDomain() ?: configDao.getWidgetConfigDirect(1)?.toDomain() ?: WidgetCustomization()
+        }
+    }
+
+    suspend fun getWidgetConfigDirect(configId: Int): WidgetCustomization {
+        return configDao.getWidgetConfigDirect(configId)?.toDomain() ?: WidgetCustomization()
     }
 
     suspend fun initializeDefaultDataIfEmpty() = withContext(Dispatchers.IO) {
@@ -107,8 +121,10 @@ class WeatherRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveConfig(customization: WidgetCustomization) = withContext(Dispatchers.IO) {
-        configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(customization))
+    suspend fun saveConfig(customization: WidgetCustomization) = saveConfigForId(1, customization)
+
+    suspend fun saveConfigForId(configId: Int, customization: WidgetCustomization) = withContext(Dispatchers.IO) {
+        configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(customization, configId = configId))
         triggerWidgetUpdate()
     }
 

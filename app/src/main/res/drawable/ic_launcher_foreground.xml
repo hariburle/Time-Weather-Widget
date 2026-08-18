@@ -1,8 +1,24 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/img_app_icon"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glowing Sun -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M66,42m-14,0a14,14 0 1,0 28,0a14,14 0 1,0 -28,0" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M66,42m-10,0a10,10 0 1,0 20,0a10,10 0 1,0 -20,0" />
+    
+    <!-- Weather Cloud -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,68H38c-5.5,0 -10,-4.5 -10,-10c0,-4.8 3.4,-8.8 8,-9.8c0.8,-6.7 6.5,-11.9 13.5,-11.9c4.2,0 8,1.9 10.5,4.9c2,-1.4 4.4,-2.2 7,-2.2c6.6,0 12,5.4 12,12c0,0.5 0,1.1 -0.1,1.6c4.6,1.2 8.1,5.3 8.1,10.4c0,5.5 -4.5,10 -10,10z" />
+    
+    <!-- Stylized Time Indicator Notch -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M48,52h12v4h-12z M52,48h4v12h-4z" />
+</vector>

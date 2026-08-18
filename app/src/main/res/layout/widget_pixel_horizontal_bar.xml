@@ -1,16 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 4x1 / 3x1 Horizontal Glance Bar Layout (Anti-Clipping) -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_widget_glass"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:paddingStart="12dp"
-    android:paddingEnd="10dp"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_background_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_glass" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
     <!-- Left: Time & Date -->
     <LinearLayout
@@ -100,13 +110,22 @@
             android:singleLine="true" />
 
         <ImageView
+            android:id="@+id/widget_bar_settings_btn"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="4dp"
+            android:padding="1dp"
+            android:src="@drawable/ic_widget_settings"
+            android:contentDescription="Configure this widget" />
+
+        <ImageView
             android:id="@+id/widget_bar_refresh_btn"
             android:layout_width="16dp"
             android:layout_height="16dp"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:padding="1dp"
             android:src="@drawable/ic_widget_refresh"
             android:contentDescription="Refresh weather" />
     </LinearLayout>
-
 </LinearLayout>
+</FrameLayout>

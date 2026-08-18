@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.Locale
 
 class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
@@ -78,12 +79,41 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     updateAppWidget(context, appWidgetManager, id)
                 }
             }
+            ACTION_TOGGLE_TEMP -> {
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val database = AppDatabase.getDatabase(context)
+                        val configDao = database.configDao()
+                        val currentConfig = configDao.getWidgetConfigDirect()?.toDomain() ?: com.example.data.model.WidgetCustomization()
+                        val nextUnit = when (currentConfig.temperatureUnit) {
+                            TemperatureUnit.CELSIUS -> TemperatureUnit.FAHRENHEIT
+                            TemperatureUnit.FAHRENHEIT -> TemperatureUnit.BOTH
+                            TemperatureUnit.BOTH -> TemperatureUnit.CELSIUS
+                        }
+                        val newConfig = currentConfig.copy(temperatureUnit = nextUnit)
+                        configDao.saveWidgetConfig(com.example.data.local.WidgetConfigEntity.fromDomain(newConfig))
+
+                        val appWidgetManager = AppWidgetManager.getInstance(context)
+                        val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
+                        val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
+                        for (id in allWidgetIds) {
+                            updateAppWidget(context, appWidgetManager, id)
+                        }
+
+                        val updateIntent = Intent(ACTION_UPDATE_WIDGET)
+                        context.sendBroadcast(updateIntent)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
         }
     }
 
     companion object {
         const val ACTION_UPDATE_WIDGET = "com.example.widget.ACTION_UPDATE_WIDGET"
         const val ACTION_NEXT_SECONDARY = "com.example.widget.ACTION_NEXT_SECONDARY"
+        const val ACTION_TOGGLE_TEMP = "com.example.widget.ACTION_TOGGLE_TEMP"
 
         fun formatTempCharSequence(tempText: String, weight: TempFontWeight): CharSequence {
             val spannable = SpannableString(tempText)
@@ -136,7 +166,20 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                             )
                         } else {
-                            appPendingIntent
+                            val fallbackClock = Intent(Intent.ACTION_MAIN).apply {
+                                addCategory("android.intent.category.APP_CLOCK")
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            if (fallbackClock.resolveActivity(context.packageManager) != null) {
+                                PendingIntent.getActivity(
+                                    context,
+                                    requestCode,
+                                    fallbackClock,
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                            } else {
+                                appPendingIntent
+                            }
                         }
                     } catch (_: Exception) {
                         appPendingIntent
@@ -162,6 +205,17 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         appPendingIntent
                     }
                 }
+                TapTarget.TOGGLE_UNIT -> {
+                    val toggleIntent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
+                        action = ACTION_TOGGLE_TEMP
+                    }
+                    PendingIntent.getBroadcast(
+                        context,
+                        requestCode,
+                        toggleIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                }
             }
         }
 
@@ -171,7 +225,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     val repository = WeatherRepository(context)
                     val database = AppDatabase.getDatabase(context)
                     val locations = database.locationDao().getAllLocationsList()
-                    val configEntity = database.configDao().getWidgetConfigDirect()
+                    val configEntity = database.configDao().getWidgetConfigDirect(appWidgetId) ?: database.configDao().getWidgetConfigDirect(1)
                     val config = configEntity?.toDomain()
 
                     // Sizing measurements from launcher
@@ -240,8 +294,12 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     val tempFontWeight = config?.tempFontWeight ?: TempFontWeight.BOLD
                     val clockFontStyle = config?.clockFontStyle ?: ClockFontStyle.PIXEL_SANS
 
-                    // Primary City Data
-                    val primaryCityEntity = locations.firstOrNull { it.isCurrentLocation }
+                    // Primary City Data: Check if specific city is assigned to this widget
+                    val assignedCity = if ((config?.assignedCityId ?: 0) > 0) {
+                        locations.firstOrNull { it.id == config?.assignedCityId }
+                    } else null
+                    val primaryCityEntity = assignedCity
+                        ?: locations.firstOrNull { it.isCurrentLocation }
                         ?: locations.firstOrNull()
 
                     val domainCity = primaryCityEntity?.toDomain()
@@ -265,11 +323,27 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     val styledTempStr = formatTempCharSequence(tempStr, tempFontWeight)
 
                     // Base App Intent
-                    val appIntent = Intent(context, MainActivity::class.java)
+                    val appIntent = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
                     val appPendingIntent = PendingIntent.getActivity(
                         context,
                         0,
                         appIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    // Dedicated Specific Widget Config Intent
+                    val settingsIntent = Intent(context, MainActivity::class.java).apply {
+                        putExtra("EXTRA_SECTION", "customizer")
+                        putExtra("EXTRA_WIDGET_ID", appWidgetId)
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val settingsPendingIntent = PendingIntent.getActivity(
+                        context,
+                        1000 + appWidgetId,
+                        settingsIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
 
@@ -279,7 +353,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     }
                     val refreshPendingIntent = PendingIntent.getBroadcast(
                         context,
-                        1,
+                        appWidgetId * 10 + 1,
                         refreshIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -292,10 +366,22 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         refreshPendingIntent,
                         101
                     )
-                    val dateTapIntent = createTapPendingIntent(
+
+                    val pollenAppIntent = Intent(context, MainActivity::class.java).apply {
+                        putExtra("EXTRA_SECTION", "pollen")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val pollenAppPendingIntent = PendingIntent.getActivity(
                         context,
-                        config?.tapDateAction ?: TapTarget.SYSTEM_CALENDAR,
-                        appPendingIntent,
+                        201,
+                        pollenAppIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    val pollenTapIntent = createTapPendingIntent(
+                        context,
+                        config?.tapPollenAction ?: TapTarget.OPEN_APP,
+                        pollenAppPendingIntent,
                         refreshPendingIntent,
                         102
                     )
@@ -307,21 +393,32 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         103
                     )
 
-                    // Form Factor Detection & Layout Preference
-                    val isForceInline = config?.layoutFormat == WidgetLayoutFormat.INLINE_STRIP
-                    val isVerticalPill = minWidth < 120 && !isForceInline
-                    val isHorizontalBar = isForceInline || (!isVerticalPill && minHeight <= 90 && minWidth >= 220)
-                    val isSquareCompact = !isVerticalPill && !isHorizontalBar && (minWidth < 220 || minHeight <= 105)
+                    // Form Factor & User Layout Format Setting
+                    val layoutFormat = config?.layoutFormat ?: WidgetLayoutFormat.EXPANDED_HERO
+                    val isExtremeNarrowPill = minWidth < 120 && layoutFormat != WidgetLayoutFormat.ANALOG_DIAL && layoutFormat != WidgetLayoutFormat.INLINE_STRIP
 
                     val layoutRes = when {
-                        isVerticalPill -> R.layout.widget_pixel_vertical_pill
-                        isHorizontalBar -> R.layout.widget_pixel_horizontal_bar
-                        isSquareCompact -> R.layout.widget_pixel_square_compact
+                        isExtremeNarrowPill -> R.layout.widget_pixel_vertical_pill
+                        layoutFormat == WidgetLayoutFormat.ANALOG_DIAL -> R.layout.widget_pixel_analog_dial
+                        layoutFormat == WidgetLayoutFormat.INLINE_STRIP -> R.layout.widget_pixel_horizontal_bar
+                        layoutFormat == WidgetLayoutFormat.FORECAST_3DAY -> R.layout.widget_pixel_square_compact
+                        layoutFormat == WidgetLayoutFormat.EXPANDED_HERO -> {
+                            if (minWidth < 200) {
+                                R.layout.widget_pixel_square_compact
+                            } else {
+                                R.layout.widget_pixel_time_weather
+                            }
+                        }
                         else -> R.layout.widget_pixel_time_weather
                     }
 
                     val views = RemoteViews(context.packageName, layoutRes)
-                    views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
+                    views.setInt(R.id.widget_background_image, "setImageResource", bgRes)
+                    
+                    val opacityPercent = config?.opacityPercent ?: 60
+                    val alphaValue = (opacityPercent * 255 / 100).coerceIn(0, 255)
+                    views.setInt(R.id.widget_background_image, "setImageAlpha", alphaValue)
+
                     views.setOnClickPendingIntent(R.id.widget_root, appPendingIntent)
 
                     val primaryCityNameWithPin = if (domainCity != null) "${domainCity.name} 📍" else "Local 📍"
@@ -330,9 +427,74 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     val primaryClockFormat24 = "HH:mm"
                     val primaryDateFormat = "EEE, MMM d"
 
-                    when {
+                    when (layoutRes) {
+                        // 0. ANALOG DIAL (Rolex Oyster Style)
+                        R.layout.widget_pixel_analog_dial -> {
+                            val dialTheme = config?.rolexDialTheme ?: 0
+                            val dialBgRes = when (dialTheme) {
+                                0 -> R.drawable.bg_rolex_dial_0 // Emerald Submariner
+                                1 -> R.drawable.bg_rolex_dial_1 // Onyx Daytona
+                                2 -> R.drawable.bg_rolex_dial_2 // Presidential Royal Blue
+                                3 -> R.drawable.bg_rolex_dial_3 // Arctic Explorer
+                                4 -> R.drawable.bg_rolex_dial_4 // Crimson Cosmograph
+                                else -> R.drawable.bg_rolex_dial_0
+                            }
+                            views.setInt(R.id.widget_dial_bezel, "setBackgroundResource", dialBgRes)
+
+                            val isLightDial = dialTheme == 3
+                            val goldColor = if (isLightDial) android.graphics.Color.parseColor("#B45309") else android.graphics.Color.parseColor("#FDE047")
+                            val tempColor = if (isLightDial) android.graphics.Color.parseColor("#0F172A") else android.graphics.Color.parseColor("#FFFFFF")
+                            val condColor = if (isLightDial) android.graphics.Color.parseColor("#334155") else android.graphics.Color.parseColor("#CBD5E1")
+                            val oysterColor = if (isLightDial) android.graphics.Color.parseColor("#64748B") else android.graphics.Color.parseColor("#94A3B8")
+                            val pollenColor = if (isLightDial) android.graphics.Color.parseColor("#059669") else android.graphics.Color.parseColor("#34D399")
+
+                            views.setTextColor(R.id.widget_city_text, goldColor)
+                            views.setTextColor(R.id.widget_time_clock, goldColor)
+                            views.setTextColor(R.id.widget_temp_text, tempColor)
+                            views.setTextColor(R.id.widget_condition_text, condColor)
+                            views.setTextColor(R.id.widget_oyster_label, oysterColor)
+                            views.setTextColor(R.id.widget_pollen_badge, pollenColor)
+
+                            views.setOnClickPendingIntent(R.id.widget_settings_btn, settingsPendingIntent)
+                            views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
+                            views.setOnClickPendingIntent(R.id.widget_time_clock, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_time_subdial, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_date_clock, pollenTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_date_cyclops, pollenTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_city_text, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_temp_text, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_condition_text, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_dial_bottom_block, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_analog_clock, clockTapIntent)
+
+                            val cityNameUpper = (domainCity?.name ?: "LOCAL").uppercase(Locale.getDefault())
+                            views.setTextViewText(R.id.widget_city_text, "$cityNameUpper 📍")
+
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                views.setString(R.id.widget_analog_clock, "setTimeZone", primaryTimeZoneId)
+                            }
+
+                            views.setString(R.id.widget_time_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_time_clock, "setFormat12Hour", primaryClockFormat12)
+                            views.setCharSequence(R.id.widget_time_clock, "setFormat24Hour", primaryClockFormat24)
+
+                            views.setString(R.id.widget_date_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_date_clock, "setFormat12Hour", "d MMM")
+                            views.setCharSequence(R.id.widget_date_clock, "setFormat24Hour", "d MMM")
+
+                            views.setTextViewText(R.id.widget_temp_text, styledTempStr)
+                            val emoji = if (weather != null && timeResult != null) {
+                                TimeWeatherUtils.getWeatherEmoji(weather.weatherCode, timeResult.isDaytime)
+                            } else "☀️"
+                            val condText = weather?.weatherDescription ?: "Clear Sky"
+                            views.setTextViewText(R.id.widget_condition_text, "$emoji $condText")
+                            
+                            val pollenLabel = if (weather != null) "🌿 Pollen: ${weather.pollen.riskLevel.label}" else "SUPERLATIVE CHRONOMETER"
+                            views.setTextViewText(R.id.widget_pollen_badge, pollenLabel)
+                        }
+
                         // 1. VERTICAL PILL
-                        isVerticalPill -> {
+                        R.layout.widget_pixel_vertical_pill -> {
                             val emoji = if (weather != null && timeResult != null) {
                                 TimeWeatherUtils.getWeatherEmoji(weather.weatherCode, timeResult.isDaytime)
                             } else "☀️"
@@ -369,10 +531,11 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         }
 
                         // 2. HORIZONTAL GLANCE BAR
-                        isHorizontalBar -> {
+                        R.layout.widget_pixel_horizontal_bar -> {
+                            views.setOnClickPendingIntent(R.id.widget_bar_settings_btn, settingsPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_refresh_btn, refreshPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_time_clock, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_bar_date_clock, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_bar_date_clock, pollenTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_city, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_bar_temp, weatherTapIntent)
 
@@ -408,12 +571,13 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         }
 
                         // 3. SQUARE COMPACT
-                        isSquareCompact -> {
+                        R.layout.widget_pixel_square_compact -> {
                             views.setOnClickPendingIntent(R.id.widget_sq_refresh_btn, refreshPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_time_clock, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_sq_date_clock, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_sq_date_clock, pollenTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_city, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_temp, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_sq_pollen, pollenTapIntent)
 
                             views.setTextViewText(R.id.widget_sq_city, primaryCityNameWithPin)
 
@@ -480,12 +644,14 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                         // 4. FULL EXPANDED WIDGET (Hero Card)
                         else -> {
+                            views.setOnClickPendingIntent(R.id.widget_settings_btn, settingsPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_time_clock, clockTapIntent)
-                            views.setOnClickPendingIntent(R.id.widget_date_clock, dateTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_date_clock, clockTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_city_text, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_temp_container, weatherTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_temp_text, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_pollen_badge, pollenTapIntent)
 
                             views.setTextColor(R.id.widget_city_text, primaryTextColor)
                             views.setTextColor(R.id.widget_time_clock, primaryTextColor)

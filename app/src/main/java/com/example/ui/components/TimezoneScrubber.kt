@@ -146,6 +146,42 @@ fun TimezoneScrubber(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Selected Hour Preview Label
+        val hourInt = activeSliderValue.toInt()
+        val minuteInt = ((activeSliderValue - hourInt) * 60).toInt().coerceIn(0, 59)
+        val amPm = if (hourInt >= 12) "PM" else "AM"
+        val displayHour12 = when {
+            hourInt == 0 -> 12
+            hourInt > 12 -> hourInt - 12
+            else -> hourInt
+        }
+        val time24 = String.format("%02d:%02d", hourInt, minuteInt)
+        val time12 = String.format("%d:%02d %s", displayHour12, minuteInt, amPm)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Selected Timeline Position:",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontWeight = FontWeight.Medium
+                )
+            )
+            Text(
+                text = "$time24 ($time12)",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
         // Time Slider
         Slider(
             value = activeSliderValue,
@@ -159,7 +195,7 @@ fun TimezoneScrubber(
             modifier = Modifier.fillMaxWidth().testTag("time_scrubber_slider")
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Multi-City Comparison Rows
         Column(

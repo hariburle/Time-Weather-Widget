@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Luminescent Hour Baton Hand -->
+    <path
+        android:strokeColor="#EEFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M 100, 100 L 100, 52" />
+
+    <!-- Gold Edge Finish -->
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 100, 100 L 100, 52" />
+
+    <!-- Center Pivot Cap -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M 100, 96 a 4,4 0 1 0 0.01,0 Z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M 100, 98 a 2,2 0 1 0 0.01,0 Z" />
+</vector>

@@ -42,6 +42,18 @@ interface ConfigDao {
     @Query("SELECT * FROM widget_config WHERE configId = 1 LIMIT 1")
     suspend fun getWidgetConfigDirect(): WidgetConfigEntity?
 
+    @Query("SELECT * FROM widget_config WHERE configId = :configId LIMIT 1")
+    fun getWidgetConfig(configId: Int): Flow<WidgetConfigEntity?>
+
+    @Query("SELECT * FROM widget_config WHERE configId = :configId LIMIT 1")
+    suspend fun getWidgetConfigDirect(configId: Int): WidgetConfigEntity?
+
+    @Query("SELECT * FROM widget_config")
+    fun getAllConfigsFlow(): Flow<List<WidgetConfigEntity>>
+
+    @Query("SELECT * FROM widget_config")
+    suspend fun getAllConfigsList(): List<WidgetConfigEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveWidgetConfig(config: WidgetConfigEntity)
 }

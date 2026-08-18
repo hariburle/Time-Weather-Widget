@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2x2 / Compact Card Layout (Anti-Clipping) -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_widget_glass"
-    android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:padding="8dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_background_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_glass" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:padding="8dp">
 
     <!-- Row 1: City with 📍 on Left | Temp + Refresh on Right -->
     <LinearLayout
@@ -38,6 +48,14 @@
             android:textSize="10sp"
             android:textStyle="bold"
             android:singleLine="true" />
+
+        <ImageView
+            android:id="@+id/widget_sq_settings_btn"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="4dp"
+            android:src="@drawable/ic_widget_settings"
+            android:contentDescription="Configure this widget" />
 
         <ImageView
             android:id="@+id/widget_sq_refresh_btn"
@@ -163,5 +181,5 @@
             android:textStyle="bold"
             android:singleLine="true" />
     </LinearLayout>
-
 </LinearLayout>
+</FrameLayout>
