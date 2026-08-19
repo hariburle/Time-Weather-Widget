@@ -401,7 +401,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         isExtremeNarrowPill -> R.layout.widget_pixel_vertical_pill
                         layoutFormat == WidgetLayoutFormat.ANALOG_DIAL -> R.layout.widget_pixel_analog_dial
                         layoutFormat == WidgetLayoutFormat.INLINE_STRIP -> R.layout.widget_pixel_horizontal_bar
-                        layoutFormat == WidgetLayoutFormat.FORECAST_3DAY -> R.layout.widget_pixel_square_compact
+                        layoutFormat == WidgetLayoutFormat.FORECAST_3DAY -> R.layout.widget_pixel_forecast_3day
                         layoutFormat == WidgetLayoutFormat.EXPANDED_HERO -> {
                             if (minWidth < 200) {
                                 R.layout.widget_pixel_square_compact
@@ -507,6 +507,12 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             views.setCharSequence(R.id.widget_pill_time_clock, "setFormat24Hour", primaryClockFormat24)
                             views.setTextColor(R.id.widget_pill_time_clock, secondaryTextColor)
 
+                            if (minHeight >= 95) {
+                                views.setViewVisibility(R.id.widget_pill_time_clock, View.VISIBLE)
+                            } else {
+                                views.setViewVisibility(R.id.widget_pill_time_clock, View.GONE)
+                            }
+
                             views.setTextColor(R.id.widget_pill_temp, primaryTextColor)
 
                             views.setOnClickPendingIntent(R.id.widget_pill_time_clock, clockTapIntent)
@@ -572,6 +578,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                         // 3. SQUARE COMPACT
                         R.layout.widget_pixel_square_compact -> {
+                            views.setOnClickPendingIntent(R.id.widget_sq_settings_btn, settingsPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_refresh_btn, refreshPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_time_clock, clockTapIntent)
                             views.setOnClickPendingIntent(R.id.widget_sq_date_clock, pollenTapIntent)
@@ -640,6 +647,67 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             views.setTextColor(R.id.widget_sq_sec_city, secondaryTextColor)
                             views.setTextColor(R.id.widget_sq_sec_clock, mutedTextColor)
                             views.setTextColor(R.id.widget_sq_sec_temp, secondaryTextColor)
+                        }
+
+                        // 4. 3-DAY FORECAST
+                        R.layout.widget_pixel_forecast_3day -> {
+                            views.setOnClickPendingIntent(R.id.widget_f3_settings_btn, settingsPendingIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_refresh_btn, refreshPendingIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_time_clock, clockTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_city, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_temp, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_day1_card, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_day2_card, weatherTapIntent)
+                            views.setOnClickPendingIntent(R.id.widget_f3_day3_card, weatherTapIntent)
+
+                            views.setTextViewText(R.id.widget_f3_city, primaryCityNameWithPin)
+                            views.setString(R.id.widget_f3_time_clock, "setTimeZone", primaryTimeZoneId)
+                            views.setCharSequence(R.id.widget_f3_time_clock, "setFormat12Hour", primaryClockFormat12)
+                            views.setCharSequence(R.id.widget_f3_time_clock, "setFormat24Hour", primaryClockFormat24)
+
+                            views.setTextViewText(R.id.widget_f3_temp, styledTempStr)
+
+                            views.setTextColor(R.id.widget_f3_city, primaryTextColor)
+                            views.setTextColor(R.id.widget_f3_dot, secondaryTextColor)
+                            views.setTextColor(R.id.widget_f3_time_clock, secondaryTextColor)
+                            views.setTextColor(R.id.widget_f3_temp, primaryTextColor)
+
+                            val dailyList = weather?.dailyForecasts ?: emptyList()
+
+                            // Day 1 (Today)
+                            val day1 = dailyList.getOrNull(0)
+                            val day1Emoji = if (day1 != null) TimeWeatherUtils.getWeatherEmoji(day1.weatherCode, true) else "☀️"
+                            val day1Max = if (day1 != null) TimeWeatherUtils.formatTempShort(day1.maxTempC, day1.maxTempF, tempUnit) else "--"
+                            val day1Min = if (day1 != null) TimeWeatherUtils.formatTempShort(day1.minTempC, day1.minTempF, tempUnit) else "--"
+                            views.setTextViewText(R.id.widget_f3_day1_title, "Today")
+                            views.setTextViewText(R.id.widget_f3_day1_icon, day1Emoji)
+                            views.setTextViewText(R.id.widget_f3_day1_temps, "$day1Max / $day1Min")
+                            views.setTextColor(R.id.widget_f3_day1_title, secondaryTextColor)
+                            views.setTextColor(R.id.widget_f3_day1_temps, primaryTextColor)
+
+                            // Day 2
+                            val day2 = dailyList.getOrNull(1)
+                            val day2Title = day2?.dayName ?: "Day 2"
+                            val day2Emoji = if (day2 != null) TimeWeatherUtils.getWeatherEmoji(day2.weatherCode, true) else "⛅"
+                            val day2Max = if (day2 != null) TimeWeatherUtils.formatTempShort(day2.maxTempC, day2.maxTempF, tempUnit) else "--"
+                            val day2Min = if (day2 != null) TimeWeatherUtils.formatTempShort(day2.minTempC, day2.minTempF, tempUnit) else "--"
+                            views.setTextViewText(R.id.widget_f3_day2_title, day2Title)
+                            views.setTextViewText(R.id.widget_f3_day2_icon, day2Emoji)
+                            views.setTextViewText(R.id.widget_f3_day2_temps, "$day2Max / $day2Min")
+                            views.setTextColor(R.id.widget_f3_day2_title, secondaryTextColor)
+                            views.setTextColor(R.id.widget_f3_day2_temps, primaryTextColor)
+
+                            // Day 3
+                            val day3 = dailyList.getOrNull(2)
+                            val day3Title = day3?.dayName ?: "Day 3"
+                            val day3Emoji = if (day3 != null) TimeWeatherUtils.getWeatherEmoji(day3.weatherCode, true) else "🌧️"
+                            val day3Max = if (day3 != null) TimeWeatherUtils.formatTempShort(day3.maxTempC, day3.maxTempF, tempUnit) else "--"
+                            val day3Min = if (day3 != null) TimeWeatherUtils.formatTempShort(day3.minTempC, day3.minTempF, tempUnit) else "--"
+                            views.setTextViewText(R.id.widget_f3_day3_title, day3Title)
+                            views.setTextViewText(R.id.widget_f3_day3_icon, day3Emoji)
+                            views.setTextViewText(R.id.widget_f3_day3_temps, "$day3Max / $day3Min")
+                            views.setTextColor(R.id.widget_f3_day3_title, secondaryTextColor)
+                            views.setTextColor(R.id.widget_f3_day3_temps, primaryTextColor)
                         }
 
                         // 4. FULL EXPANDED WIDGET (Hero Card)

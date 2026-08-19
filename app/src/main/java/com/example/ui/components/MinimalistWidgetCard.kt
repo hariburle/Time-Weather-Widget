@@ -545,7 +545,7 @@ private fun HeroWidgetLayout(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = if (isLightMode) 0.5f else 0.08f))
-                    .clickable { onOpenDetails() }
+                    .clickable { onToggleUnit() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("temp_unit_toggle_chip")
             ) {
@@ -587,7 +587,6 @@ private fun HeroWidgetLayout(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable { onToggleUnit() }
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -814,7 +813,7 @@ private fun InlineStripWidgetLayout(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.1f))
-                .clickable { onOpenDetails() }
+                .clickable { onToggleUnit() }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Icon(
@@ -837,7 +836,6 @@ private fun InlineStripWidgetLayout(
                 ),
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
-                    .clickable { onToggleUnit() }
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             )
         }
