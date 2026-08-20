@@ -30,7 +30,8 @@ enum class WidgetLayoutFormat(val label: String, val subtitle: String) {
     EXPANDED_HERO("Hero Card", "Full dual-timezone & weather"),
     INLINE_STRIP("At a Glance Strip", "Ultra-clean single line pill"),
     ANALOG_DIAL("Analog Clock & Dial", "Minimalist watch dial & temp"),
-    FORECAST_3DAY("3-Day Forecast Bar", "Compact multi-day outlook")
+    FORECAST_3DAY("3-Day Forecast Bar", "Compact multi-day outlook"),
+    MULTI_CITY("Multi-City List", "Weather for all locations of interest")
 }
 
 enum class ClockFontStyle(val label: String) {
@@ -137,7 +138,7 @@ data class WidgetCustomization(
     val clockFontStyle: ClockFontStyle = ClockFontStyle.PIXEL_SANS,
     val tapClockAction: TapTarget = TapTarget.OPEN_APP,
     val tapPollenAction: TapTarget = TapTarget.OPEN_APP,
-    val tapWeatherAction: TapTarget = TapTarget.OPEN_APP,
+    val tapWeatherAction: TapTarget = TapTarget.TOGGLE_UNIT,
     val showSeconds: Boolean = false,
     val showPollenBadge: Boolean = true,
     val showRelativeOffset: Boolean = true,

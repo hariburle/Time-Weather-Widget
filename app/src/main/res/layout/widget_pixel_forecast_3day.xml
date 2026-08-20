@@ -140,7 +140,8 @@
                     android:textColor="#FFFFFF"
                     android:textSize="10sp"
                     android:textStyle="bold"
-                    android:singleLine="true" />
+                    android:gravity="center"
+                    android:maxLines="2" />
             </LinearLayout>
 
             <!-- Day 2 -->
@@ -182,7 +183,8 @@
                     android:textColor="#FFFFFF"
                     android:textSize="10sp"
                     android:textStyle="bold"
-                    android:singleLine="true" />
+                    android:gravity="center"
+                    android:maxLines="2" />
             </LinearLayout>
 
             <!-- Day 3 -->
@@ -224,7 +226,8 @@
                     android:textColor="#FFFFFF"
                     android:textSize="10sp"
                     android:textStyle="bold"
-                    android:singleLine="true" />
+                    android:gravity="center"
+                    android:maxLines="2" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

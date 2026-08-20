@@ -128,6 +128,18 @@ class WeatherRepository(private val context: Context) {
         triggerWidgetUpdate()
     }
 
+    suspend fun deleteWidgetConfig(configId: Int) = withContext(Dispatchers.IO) {
+        configDao.deleteConfig(configId)
+    }
+
+    suspend fun pruneOrphanWidgetConfigs(activeIds: List<Int>) = withContext(Dispatchers.IO) {
+        if (activeIds.isEmpty()) {
+            configDao.deleteAllConfigsExceptDefault()
+        } else {
+            configDao.pruneOrphanConfigs(activeIds)
+        }
+    }
+
     suspend fun addLocation(city: TimezoneCity) = withContext(Dispatchers.IO) {
         val entity = SavedLocationEntity.fromDomain(city)
         locationDao.insertLocation(entity)

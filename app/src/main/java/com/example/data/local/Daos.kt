@@ -56,4 +56,13 @@ interface ConfigDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveWidgetConfig(config: WidgetConfigEntity)
+
+    @Query("DELETE FROM widget_config WHERE configId = :configId")
+    suspend fun deleteConfig(configId: Int)
+
+    @Query("DELETE FROM widget_config WHERE configId NOT IN (:activeConfigIds) AND configId != 1")
+    suspend fun pruneOrphanConfigs(activeConfigIds: List<Int>)
+
+    @Query("DELETE FROM widget_config WHERE configId != 1")
+    suspend fun deleteAllConfigsExceptDefault()
 }

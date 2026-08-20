@@ -52,15 +52,21 @@ object TimeWeatherUtils {
         val diffHours = (targetOffsetSec - localOffsetSec) / 3600.0
         val isWhole = Math.abs(diffHours - Math.round(diffHours)) < 0.01
 
+        val dayRelative = when {
+            targetZoned.toLocalDate().isEqual(localZoned.toLocalDate()) -> "Today"
+            targetZoned.toLocalDate().isBefore(localZoned.toLocalDate()) -> "Yesterday"
+            else -> "Tomorrow"
+        }
+
         val offsetString = when {
             timezoneId == ZoneId.systemDefault().id || Math.abs(diffHours) < 0.01 -> "Local Time"
             diffHours > 0 -> {
                 val formattedStr = if (isWhole) "${Math.round(diffHours)}" else String.format(Locale.US, "%.1f", diffHours)
-                "+${formattedStr}h ahead"
+                "$dayRelative, +${formattedStr}h"
             }
             else -> {
                 val formattedStr = if (isWhole) "${Math.round(Math.abs(diffHours))}" else String.format(Locale.US, "%.1f", Math.abs(diffHours))
-                "-${formattedStr}h behind"
+                "$dayRelative, -${formattedStr}h"
             }
         }
 

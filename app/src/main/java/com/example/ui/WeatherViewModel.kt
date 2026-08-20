@@ -41,6 +41,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     private val _selectedConfigId = MutableStateFlow(1)
     val selectedConfigId: StateFlow<Int> = _selectedConfigId.asStateFlow()
 
+    private val _activeWidgetIds = MutableStateFlow<List<Int>>(emptyList())
+    val activeWidgetIds: StateFlow<List<Int>> = _activeWidgetIds.asStateFlow()
+
     private val _widgetConfig = MutableStateFlow(WidgetCustomization())
     val widgetConfig: StateFlow<WidgetCustomization> = _widgetConfig.asStateFlow()
 
@@ -107,15 +110,51 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 _selectedWallpaperPreset.value = config.wallpaperPreset
             }
         }
+
+        refreshActiveWidgetIds()
     }
 
-    fun getActiveWidgetIds(): List<Int> {
-        return try {
+    fun refreshActiveWidgetIds() {
+        val ids = try {
             val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(getApplication())
             val thisWidget = android.content.ComponentName(getApplication(), com.example.widget.PixelWeatherWidgetProvider::class.java)
             appWidgetManager.getAppWidgetIds(thisWidget).toList()
         } catch (_: Exception) {
             emptyList()
+        }
+        _activeWidgetIds.value = ids
+
+        // Clean up orphan configs in Room DB that no longer exist on launcher
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.pruneOrphanWidgetConfigs(ids)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Keep selected config ID valid
+        if (ids.isNotEmpty() && !ids.contains(_selectedConfigId.value)) {
+            _selectedConfigId.value = ids.first()
+        } else if (ids.isEmpty() && _selectedConfigId.value != 1) {
+            _selectedConfigId.value = 1
+        }
+    }
+
+    fun getActiveWidgetIds(): List<Int> {
+        refreshActiveWidgetIds()
+        return _activeWidgetIds.value
+    }
+
+    fun isWidget1x1(widgetId: Int): Boolean {
+        return try {
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(getApplication())
+            val options = appWidgetManager.getAppWidgetOptions(widgetId)
+            val minWidth = options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val minHeight = options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            minWidth > 0 && (minWidth < 130 || (minWidth < 150 && minHeight < 130))
+        } catch (_: Exception) {
+            false
         }
     }
 

@@ -10,12 +10,14 @@ Our widgets look clean, match your phone's wallpaper colors, and are designed to
 
 1. **🔋 Battery Friendly**: The clocks update instantly without draining your phone's battery.
 2. **⚡ Fast Loading**: Weather, air quality, and pollen forecasts load instantly from a quick smart-saver memory so they never slow down your phone.
-3. **🎨 4 Beautiful Styles**:
-   - **Full Weather Card**: Shows your current city, complete weather details, and world clocks for family or friends in other time zones.
-   - **Horizontal Glance Bar**: A clean, wide bar showing the current time, temperature, and sky conditions.
-   - **Square Grid**: A neat square focusing on your local weather and your favorite secondary city's time.
-   - **Vertical Pill**: A sleek capsule-shaped widget displaying just the time, local temperature, and a friendly weather emoji.
-4. **🎯 Interactive Screen Shortcuts**:
+3. **🎨 5 Beautiful Styles**:
+   - **Full Weather Card (Expanded Hero)**: Shows your current city, complete weather details (now with humidity and UV index on clean, dedicated lines), and world clocks for family or friends in other time zones.
+   - **Horizontal Glance Bar (Inline Strip)**: A clean, wide bar showing the current time, temperature, and sky conditions.
+   - **Analog Clock (Rolex Bezel)**: A stunning round bezel clock that programmatically auto-resizes to a perfect 1:1 circular ratio regardless of your home screen sizing handles.
+   - **3-Day Forecast Bar**: Shows local forecasts side-by-side with temperatures stacked vertically on separate lines when both units are active to maximize legibility.
+   - **Multi-City List**: Displays weather and local times across your selected cities. Smart-scales dynamically between a horizontal card strip (like the 3-day forecast) and a vertical list depending on your widget size.
+4. **🧹 Auto-Pruning Cleanliness**: Old or orphan widget configurations are automatically pruned from the database when widgets are deleted, keeping your app storage pristine.
+5. **🎯 Interactive Screen Shortcuts**:
    - Tap the **Clock or Time** to open your phone's Alarm/Clock app.
    - Tap the **City Name or the widget background** to open the Skyline Weather app for a full weekly forecast.
    - Tap the **Temperature or Weather Description** to cycle between Celsius (°C), Fahrenheit (°F), or showing both!

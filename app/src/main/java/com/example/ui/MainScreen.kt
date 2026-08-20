@@ -121,12 +121,33 @@ fun MainScreen(
     var showCustomizerSheet by remember { mutableStateOf(false) }
     var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Pollen & Weather, 1 = Timezone Travel
 
-    val activeWidgetIds = remember { viewModel.getActiveWidgetIds() }
+    val activeWidgetIds by viewModel.activeWidgetIds.collectAsStateWithLifecycle()
     val activeWidgetIndex = activeWidgetIds.indexOf(selectedConfigId)
-    val widgetDisplayLabel = if (activeWidgetIndex != -1) {
-        "Widget ${activeWidgetIndex + 1} (#$selectedConfigId)"
+
+    val widgetSelectedCity = if (widgetConfig.assignedCityId == 0L) {
+        savedCities.firstOrNull { it.isCurrentLocation } ?: savedCities.getOrNull(selectedCityIndex) ?: savedCities.firstOrNull()
     } else {
-        "Profile (#$selectedConfigId)"
+        savedCities.firstOrNull { it.id == widgetConfig.assignedCityId } ?: savedCities.firstOrNull()
+    }
+    val widgetCityName = widgetSelectedCity?.name ?: "Primary Location"
+
+    val widgetDisplayLabel = when {
+        widgetConfig.widgetNickname.isNotBlank() -> widgetConfig.widgetNickname
+        activeWidgetIndex != -1 -> "Widget ${activeWidgetIndex + 1}: $widgetCityName"
+        else -> "$widgetCityName (${widgetConfig.layoutFormat.label})"
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshActiveWidgetIds()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     val pagerState = rememberPagerState(
@@ -153,7 +174,7 @@ fun MainScreen(
             viewModel.selectWidgetConfig(initialWidgetId)
             showCustomizerSheet = true
         } else {
-            if (selectedConfigId == 1 && activeWidgetIds.isNotEmpty()) {
+            if ((selectedConfigId == 1 || !activeWidgetIds.contains(selectedConfigId)) && activeWidgetIds.isNotEmpty()) {
                 viewModel.selectConfigId(activeWidgetIds.first())
             }
             if (initialSection == "customizer") {
@@ -294,7 +315,10 @@ fun MainScreen(
                     }
 
                     IconButton(
-                        onClick = { showCustomizerSheet = true },
+                        onClick = {
+                            viewModel.refreshActiveWidgetIds()
+                            showCustomizerSheet = true
+                        },
                         modifier = Modifier.testTag("customize_widget_button")
                     ) {
                         Icon(
@@ -577,9 +601,12 @@ fun MainScreen(
     // Widget Customizer Bottom Sheet
     if (showCustomizerSheet) {
         // Auto-select the first active widget ID if we opened manually (initialWidgetId is null/invalid)
-        // AND the selected config ID is still the default/placeholder (1)
-        androidx.compose.runtime.LaunchedEffect(showCustomizerSheet) {
-            if ((initialWidgetId == null || initialWidgetId <= 0) && selectedConfigId == 1 && activeWidgetIds.isNotEmpty()) {
+        // AND the selected config ID is still the default/placeholder (1) or not active
+        androidx.compose.runtime.LaunchedEffect(showCustomizerSheet, activeWidgetIds) {
+            if ((initialWidgetId == null || initialWidgetId <= 0) &&
+                (selectedConfigId == 1 || !activeWidgetIds.contains(selectedConfigId)) &&
+                activeWidgetIds.isNotEmpty()
+            ) {
                 viewModel.selectConfigId(activeWidgetIds.first())
             }
         }
@@ -592,6 +619,7 @@ fun MainScreen(
             onSelectedConfigIdChanged = { viewModel.selectConfigId(it) },
             savedCities = savedCities,
             allWidgetConfigs = allWidgetConfigs,
+            is1x1Widget = viewModel.isWidget1x1(selectedConfigId),
             onDismiss = { showCustomizerSheet = false }
         )
     }

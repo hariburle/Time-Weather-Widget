@@ -329,6 +329,28 @@ fun MinimalistWidgetCard(
                     isRefreshing = isRefreshing
                 )
             }
+            WidgetLayoutFormat.MULTI_CITY -> {
+                MultiCityWidgetLayout(
+                    primaryCity = primaryCity,
+                    primaryWeather = primaryWeather,
+                    secondaryCity = secondaryCity,
+                    weatherMap = weatherMap,
+                    timeResult = timeResult,
+                    widgetConfig = widgetConfig,
+                    primaryTextColor = primaryTextColor,
+                    secondaryTextColor = secondaryTextColor,
+                    mutedTextColor = mutedTextColor,
+                    dividerColor = dividerColor,
+                    isLightMode = isLightMode,
+                    clockFontFamily = clockFontFamily,
+                    clockFontWeight = clockFontWeight,
+                    tempWeight = tempWeight,
+                    onToggleUnit = onToggleUnit,
+                    onOpenDetails = onOpenDetails,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing
+                )
+            }
         }
     }
 }
@@ -1247,6 +1269,288 @@ private fun Forecast3DayWidgetLayout(
                                 fontSize = 11.sp
                             )
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 5. MULTI-CITY LIST LAYOUT
+@Composable
+private fun MultiCityWidgetLayout(
+    primaryCity: TimezoneCity,
+    primaryWeather: WeatherInfo,
+    secondaryCity: TimezoneCity?,
+    weatherMap: Map<Long, WeatherInfo>,
+    timeResult: TimeWeatherUtils.FormattedTimeResult,
+    widgetConfig: WidgetCustomization,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    mutedTextColor: Color,
+    dividerColor: Color,
+    isLightMode: Boolean,
+    clockFontFamily: androidx.compose.ui.text.font.FontFamily,
+    clockFontWeight: androidx.compose.ui.text.font.FontWeight,
+    tempWeight: androidx.compose.ui.text.font.FontWeight,
+    onToggleUnit: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isHorizontal = maxWidth > maxHeight * 1.5f || maxHeight < 150.dp
+
+        if (isHorizontal) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+            ) {
+                // Top Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Multi-City Weather 🌍",
+                        color = primaryTextColor,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.size(20.dp)
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = secondaryTextColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                val cities = mutableListOf(primaryCity)
+                if (secondaryCity != null) {
+                    cities.add(secondaryCity)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    cities.forEachIndexed { index, city ->
+                        val weather = weatherMap[city.id] ?: primaryWeather
+                        val localTime = TimeWeatherUtils.getFormattedTimeForZone(
+                            timezoneId = city.timezoneId,
+                            clockFormat = widgetConfig.clockFormat,
+                            currentInstant = java.time.Instant.now()
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.08f))
+                                .clickable { onOpenDetails() }
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (city.isCurrentLocation) "${city.name} 📍" else city.name,
+                                color = primaryTextColor,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = localTime.timeString,
+                                color = primaryTextColor,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp, fontFamily = clockFontFamily)
+                            )
+                            Spacer(modifier = Modifier.height(1.dp))
+                            Text(
+                                text = localTime.offsetString,
+                                color = mutedTextColor,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = TimeWeatherUtils.getWeatherEmoji(weather.weatherCode, weather.isDay),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = TimeWeatherUtils.formatTemperature(
+                                    tempC = weather.temperatureCelsius,
+                                    tempF = weather.temperatureFahrenheit,
+                                    unit = widgetConfig.temperatureUnit
+                                ),
+                                color = primaryTextColor,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = tempWeight, fontSize = 11.sp)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Vertical Layout List (Android World Clock style)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+            ) {
+                // Top Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Multi-City Weather 🌍",
+                        color = primaryTextColor,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.size(20.dp)
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = secondaryTextColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Display up to 3 cities in preview for clean spacing
+                val cities = mutableListOf(primaryCity)
+                if (secondaryCity != null) {
+                    cities.add(secondaryCity)
+                }
+
+                cities.forEachIndexed { index, city ->
+                    val weather = weatherMap[city.id] ?: primaryWeather
+                    val localTime = TimeWeatherUtils.getFormattedTimeForZone(
+                        timezoneId = city.timezoneId,
+                        clockFormat = widgetConfig.clockFormat,
+                        currentInstant = Instant.now()
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenDetails() }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Left Column: City Name + Timezone Offset
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = if (city.isCurrentLocation) "${city.name} 📍" else city.name,
+                                color = primaryTextColor,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = localTime.offsetString,
+                                color = mutedTextColor,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            )
+                        }
+
+                        // Right block: Weather Badge + Large Clock
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            // Weather condition: Emoji + Temp + Description
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                modifier = Modifier.padding(end = 12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = TimeWeatherUtils.getWeatherEmoji(weather.weatherCode, weather.isDay),
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = TimeWeatherUtils.formatTemperature(
+                                            tempC = weather.temperatureCelsius,
+                                            tempF = weather.temperatureFahrenheit,
+                                            unit = widgetConfig.temperatureUnit
+                                        ),
+                                        color = secondaryTextColor,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp
+                                        )
+                                    )
+                                }
+                                Text(
+                                    text = weather.weatherDescription,
+                                    color = mutedTextColor,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+
+                            // Large Digital Clock Time
+                            Row(
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Text(
+                                    text = localTime.timeString,
+                                    color = primaryTextColor,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontFamily = clockFontFamily,
+                                        fontWeight = clockFontWeight,
+                                        fontSize = 22.sp,
+                                        letterSpacing = (-0.5).sp
+                                    )
+                                )
+                                if (localTime.amPmString.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Text(
+                                        text = localTime.amPmString,
+                                        color = mutedTextColor,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = clockFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp
+                                        ),
+                                        modifier = Modifier.padding(bottom = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (index < cities.size - 1) {
+                        HorizontalDivider(color = dividerColor.copy(alpha = 0.5f), thickness = 1.dp)
                     }
                 }
             }

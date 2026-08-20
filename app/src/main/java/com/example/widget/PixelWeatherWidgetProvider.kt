@@ -35,7 +35,52 @@ import java.util.Locale
 
 class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val database = AppDatabase.getDatabase(context)
+                for (id in appWidgetIds) {
+                    database.configDao().deleteConfig(id)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        schedulePeriodicUpdates(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelPeriodicUpdates(context)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val database = AppDatabase.getDatabase(context)
+                database.configDao().pruneOrphanConfigs(emptyList())
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        schedulePeriodicUpdates(context)
+        val allActiveIds = appWidgetManager.getAppWidgetIds(
+            android.content.ComponentName(context, PixelWeatherWidgetProvider::class.java)
+        ).toList()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val database = AppDatabase.getDatabase(context)
+                database.configDao().pruneOrphanConfigs(allActiveIds)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
@@ -80,19 +125,25 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                 }
             }
             ACTION_TOGGLE_TEMP -> {
+                val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val database = AppDatabase.getDatabase(context)
                         val configDao = database.configDao()
-                        val currentConfig = configDao.getWidgetConfigDirect()?.toDomain() ?: com.example.data.model.WidgetCustomization()
+                        
+                        val targetId = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && widgetId > 1) widgetId else 1
+                        val currentConfig = configDao.getWidgetConfigDirect(targetId)?.toDomain()
+                            ?: configDao.getWidgetConfigDirect(1)?.toDomain()?.copy(configId = targetId)
+                            ?: com.example.data.model.WidgetCustomization(configId = targetId)
+                        
                         val nextUnit = when (currentConfig.temperatureUnit) {
                             TemperatureUnit.CELSIUS -> TemperatureUnit.FAHRENHEIT
                             TemperatureUnit.FAHRENHEIT -> TemperatureUnit.BOTH
                             TemperatureUnit.BOTH -> TemperatureUnit.CELSIUS
                         }
                         val newConfig = currentConfig.copy(temperatureUnit = nextUnit)
-                        configDao.saveWidgetConfig(com.example.data.local.WidgetConfigEntity.fromDomain(newConfig))
-
+                        configDao.saveWidgetConfig(com.example.data.local.WidgetConfigEntity.fromDomain(newConfig, configId = targetId))
+ 
                         val appWidgetManager = AppWidgetManager.getInstance(context)
                         val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
                         val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
@@ -208,6 +259,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                 TapTarget.TOGGLE_UNIT -> {
                     val toggleIntent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
                         action = ACTION_TOGGLE_TEMP
+                        putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, requestCode)
+                        data = android.net.Uri.parse("pixelweather://widget/toggle/$requestCode")
                     }
                     PendingIntent.getBroadcast(
                         context,
@@ -216,6 +269,50 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                 }
+            }
+        }
+
+        fun schedulePeriodicUpdates(context: Context) {
+            try {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager ?: return
+                val intent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
+                    action = ACTION_UPDATE_WIDGET
+                }
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    8888,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                alarmManager.setInexactRepeating(
+                    android.app.AlarmManager.ELAPSED_REALTIME,
+                    android.os.SystemClock.elapsedRealtime() + 30 * 60 * 1000,
+                    30 * 60 * 1000,
+                    pendingIntent
+                )
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        fun cancelPeriodicUpdates(context: Context) {
+            try {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager ?: return
+                val intent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
+                    action = ACTION_UPDATE_WIDGET
+                }
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    8888,
+                    intent,
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (pendingIntent != null) {
+                    alarmManager.cancel(pendingIntent)
+                    pendingIntent.cancel()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
 
@@ -322,13 +419,17 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     } else "72°"
                     val styledTempStr = formatTempCharSequence(tempStr, tempFontWeight)
 
-                    // Base App Intent
+                    // Base App Intent (Opening the app from this specific widget)
                     val appIntent = Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra("EXTRA_SECTION", "customizer")
+                        putExtra("EXTRA_WIDGET_ID", appWidgetId)
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        data = android.net.Uri.parse("pixelweather://widget/app/$appWidgetId")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     }
                     val appPendingIntent = PendingIntent.getActivity(
                         context,
-                        0,
+                        appWidgetId,
                         appIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -338,11 +439,12 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         putExtra("EXTRA_SECTION", "customizer")
                         putExtra("EXTRA_WIDGET_ID", appWidgetId)
                         putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        data = android.net.Uri.parse("pixelweather://widget/settings/$appWidgetId")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     }
                     val settingsPendingIntent = PendingIntent.getActivity(
                         context,
-                        1000 + appWidgetId,
+                        10000 + appWidgetId,
                         settingsIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -350,10 +452,12 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                     // Manual Refresh Broadcast Intent
                     val refreshIntent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
                         action = ACTION_UPDATE_WIDGET
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        data = android.net.Uri.parse("pixelweather://widget/refresh/$appWidgetId")
                     }
                     val refreshPendingIntent = PendingIntent.getBroadcast(
                         context,
-                        appWidgetId * 10 + 1,
+                        30000 + appWidgetId,
                         refreshIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -364,16 +468,19 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         config?.tapClockAction ?: TapTarget.SYSTEM_CLOCK,
                         appPendingIntent,
                         refreshPendingIntent,
-                        101
+                        40000 + appWidgetId
                     )
 
                     val pollenAppIntent = Intent(context, MainActivity::class.java).apply {
                         putExtra("EXTRA_SECTION", "pollen")
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra("EXTRA_WIDGET_ID", appWidgetId)
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                        data = android.net.Uri.parse("pixelweather://widget/pollen/$appWidgetId")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     }
                     val pollenAppPendingIntent = PendingIntent.getActivity(
                         context,
-                        201,
+                        20000 + appWidgetId,
                         pollenAppIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -383,25 +490,26 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         config?.tapPollenAction ?: TapTarget.OPEN_APP,
                         pollenAppPendingIntent,
                         refreshPendingIntent,
-                        102
+                        50000 + appWidgetId
                     )
                     val weatherTapIntent = createTapPendingIntent(
                         context,
                         config?.tapWeatherAction ?: TapTarget.OPEN_APP,
                         appPendingIntent,
                         refreshPendingIntent,
-                        103
+                        60000 + appWidgetId
                     )
 
                     // Form Factor & User Layout Format Setting
                     val layoutFormat = config?.layoutFormat ?: WidgetLayoutFormat.EXPANDED_HERO
-                    val isExtremeNarrowPill = minWidth < 120 && layoutFormat != WidgetLayoutFormat.ANALOG_DIAL && layoutFormat != WidgetLayoutFormat.INLINE_STRIP
+                    val is1x1Widget = minWidth < 130 || (minWidth < 150 && minHeight < 130)
 
                     val layoutRes = when {
-                        isExtremeNarrowPill -> R.layout.widget_pixel_vertical_pill
+                        is1x1Widget -> R.layout.widget_pixel_vertical_pill
                         layoutFormat == WidgetLayoutFormat.ANALOG_DIAL -> R.layout.widget_pixel_analog_dial
                         layoutFormat == WidgetLayoutFormat.INLINE_STRIP -> R.layout.widget_pixel_horizontal_bar
                         layoutFormat == WidgetLayoutFormat.FORECAST_3DAY -> R.layout.widget_pixel_forecast_3day
+                        layoutFormat == WidgetLayoutFormat.MULTI_CITY -> R.layout.widget_pixel_multi_city
                         layoutFormat == WidgetLayoutFormat.EXPANDED_HERO -> {
                             if (minWidth < 200) {
                                 R.layout.widget_pixel_square_compact
@@ -472,6 +580,10 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                                 views.setString(R.id.widget_analog_clock, "setTimeZone", primaryTimeZoneId)
+                                val minDim = minOf(minWidth, minHeight)
+                                val bezelSizeDp = (minDim - 12).coerceAtLeast(120)
+                                views.setViewLayoutWidth(R.id.widget_dial_bezel, bezelSizeDp.toFloat(), android.util.TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutHeight(R.id.widget_dial_bezel, bezelSizeDp.toFloat(), android.util.TypedValue.COMPLEX_UNIT_DIP)
                             }
 
                             views.setString(R.id.widget_time_clock, "setTimeZone", primaryTimeZoneId)
@@ -681,7 +793,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             val day1Min = if (day1 != null) TimeWeatherUtils.formatTempShort(day1.minTempC, day1.minTempF, tempUnit) else "--"
                             views.setTextViewText(R.id.widget_f3_day1_title, "Today")
                             views.setTextViewText(R.id.widget_f3_day1_icon, day1Emoji)
-                            views.setTextViewText(R.id.widget_f3_day1_temps, "$day1Max / $day1Min")
+                            val day1TempsStr = if (tempUnit == TemperatureUnit.BOTH) "$day1Max\n$day1Min" else "$day1Max / $day1Min"
+                            views.setTextViewText(R.id.widget_f3_day1_temps, day1TempsStr)
                             views.setTextColor(R.id.widget_f3_day1_title, secondaryTextColor)
                             views.setTextColor(R.id.widget_f3_day1_temps, primaryTextColor)
 
@@ -693,7 +806,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             val day2Min = if (day2 != null) TimeWeatherUtils.formatTempShort(day2.minTempC, day2.minTempF, tempUnit) else "--"
                             views.setTextViewText(R.id.widget_f3_day2_title, day2Title)
                             views.setTextViewText(R.id.widget_f3_day2_icon, day2Emoji)
-                            views.setTextViewText(R.id.widget_f3_day2_temps, "$day2Max / $day2Min")
+                            val day2TempsStr = if (tempUnit == TemperatureUnit.BOTH) "$day2Max\n$day2Min" else "$day2Max / $day2Min"
+                            views.setTextViewText(R.id.widget_f3_day2_temps, day2TempsStr)
                             views.setTextColor(R.id.widget_f3_day2_title, secondaryTextColor)
                             views.setTextColor(R.id.widget_f3_day2_temps, primaryTextColor)
 
@@ -705,12 +819,238 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                             val day3Min = if (day3 != null) TimeWeatherUtils.formatTempShort(day3.minTempC, day3.minTempF, tempUnit) else "--"
                             views.setTextViewText(R.id.widget_f3_day3_title, day3Title)
                             views.setTextViewText(R.id.widget_f3_day3_icon, day3Emoji)
-                            views.setTextViewText(R.id.widget_f3_day3_temps, "$day3Max / $day3Min")
+                            val day3TempsStr = if (tempUnit == TemperatureUnit.BOTH) "$day3Max\n$day3Min" else "$day3Max / $day3Min"
+                            views.setTextViewText(R.id.widget_f3_day3_temps, day3TempsStr)
                             views.setTextColor(R.id.widget_f3_day3_title, secondaryTextColor)
                             views.setTextColor(R.id.widget_f3_day3_temps, primaryTextColor)
                         }
 
-                        // 4. FULL EXPANDED WIDGET (Hero Card)
+                        // 4. MULTI-CITY LIST WIDGET
+                        R.layout.widget_pixel_multi_city -> {
+                            views.setOnClickPendingIntent(R.id.widget_mc_settings_btn, settingsPendingIntent)
+                            views.setOnClickPendingIntent(R.id.widget_mc_refresh_btn, refreshPendingIntent)
+
+                            views.setTextColor(R.id.widget_mc_title, primaryTextColor)
+
+                            // Hide both containers and rows/cols initially
+                            views.setViewVisibility(R.id.widget_mc_vertical_container, View.GONE)
+                            views.setViewVisibility(R.id.widget_mc_horizontal_container, View.GONE)
+                            views.setViewVisibility(R.id.widget_mc_placeholder, View.GONE)
+
+                            if (locations.isEmpty()) {
+                                views.setViewVisibility(R.id.widget_mc_vertical_container, View.VISIBLE)
+                                views.setViewVisibility(R.id.widget_mc_placeholder, View.VISIBLE)
+                                views.setTextColor(R.id.widget_mc_placeholder, mutedTextColor)
+                            } else {
+                                val isHorizontalLayout = minHeight < 110 || (minWidth >= minHeight * 1.5)
+
+                                if (isHorizontalLayout) {
+                                    views.setViewVisibility(R.id.widget_mc_horizontal_container, View.VISIBLE)
+
+                                    // Hide all columns initially
+                                    views.setViewVisibility(R.id.widget_mc_col_1, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_col_2, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_col_3, View.GONE)
+
+                                    val citiesToShow = locations.take(3)
+                                    for (i in citiesToShow.indices) {
+                                        val cityEntity = citiesToShow[i]
+                                        val city = cityEntity.toDomain()
+                                        val cityWeather = repository.fetchWeatherAndPollen(city)
+                                        val cityTime = TimeWeatherUtils.getFormattedTimeForZone(
+                                            timezoneId = city.timezoneId,
+                                            clockFormat = clockFormat,
+                                            currentInstant = java.time.Instant.now()
+                                        )
+
+                                        val colId = when (i) {
+                                            0 -> R.id.widget_mc_col_1
+                                            1 -> R.id.widget_mc_col_2
+                                            else -> R.id.widget_mc_col_3
+                                        }
+                                        val cityNameId = when (i) {
+                                            0 -> R.id.widget_mc_col_city_1
+                                            1 -> R.id.widget_mc_col_city_2
+                                            else -> R.id.widget_mc_col_city_3
+                                        }
+                                        val timeClockId = when (i) {
+                                            0 -> R.id.widget_mc_col_time_1
+                                            1 -> R.id.widget_mc_col_time_2
+                                            else -> R.id.widget_mc_col_time_3
+                                        }
+                                        val emojiId = when (i) {
+                                            0 -> R.id.widget_mc_col_emoji_1
+                                            1 -> R.id.widget_mc_col_emoji_2
+                                            else -> R.id.widget_mc_col_emoji_3
+                                        }
+                                        val tempId = when (i) {
+                                            0 -> R.id.widget_mc_col_temp_1
+                                            1 -> R.id.widget_mc_col_temp_2
+                                            else -> R.id.widget_mc_col_temp_3
+                                        }
+
+                                        views.setViewVisibility(colId, View.VISIBLE)
+
+                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else city.name
+                                        views.setTextViewText(cityNameId, nameWithPin)
+                                        views.setTextColor(cityNameId, primaryTextColor)
+
+                                        views.setTextViewText(timeClockId, cityTime.timeString)
+                                        views.setTextColor(timeClockId, mutedTextColor)
+
+                                        val emoji = TimeWeatherUtils.getWeatherEmoji(cityWeather.weatherCode, cityWeather.isDay)
+                                        views.setTextViewText(emojiId, emoji)
+
+                                        val tempStr = TimeWeatherUtils.formatTemperature(
+                                            tempC = cityWeather.temperatureCelsius,
+                                            tempF = cityWeather.temperatureFahrenheit,
+                                            unit = tempUnit
+                                        )
+                                        views.setTextViewText(tempId, formatTempCharSequence(tempStr, tempFontWeight))
+                                        views.setTextColor(tempId, primaryTextColor)
+
+                                        val cityAppIntent = Intent(context, MainActivity::class.java).apply {
+                                            putExtra("EXTRA_SECTION", "weather")
+                                            putExtra("EXTRA_CITY_ID", city.id)
+                                            data = android.net.Uri.parse("pixelweather://widget/city/$appWidgetId/${city.id}")
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                        }
+                                        val cityPendingIntent = PendingIntent.getActivity(
+                                            context,
+                                            70000 + appWidgetId + city.id.toInt(),
+                                            cityAppIntent,
+                                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                        )
+                                        views.setOnClickPendingIntent(colId, cityPendingIntent)
+                                    }
+                                } else {
+                                    views.setViewVisibility(R.id.widget_mc_vertical_container, View.VISIBLE)
+
+                                    // Hide all rows initially
+                                    views.setViewVisibility(R.id.widget_mc_row_1, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_divider_1, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_row_2, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_divider_2, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_row_3, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_divider_3, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_row_4, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_divider_4, View.GONE)
+                                    views.setViewVisibility(R.id.widget_mc_row_5, View.GONE)
+
+                                    val maxRows = when {
+                                        minHeight < 110 -> 2
+                                        minHeight < 150 -> 3
+                                        minHeight < 200 -> 4
+                                        else -> 5
+                                    }
+                                    val citiesToShow = locations.take(maxRows)
+
+                                    for (i in citiesToShow.indices) {
+                                        val cityEntity = citiesToShow[i]
+                                        val city = cityEntity.toDomain()
+                                        val cityWeather = repository.fetchWeatherAndPollen(city)
+                                        val cityTime = TimeWeatherUtils.getFormattedTimeForZone(
+                                            timezoneId = city.timezoneId,
+                                            clockFormat = clockFormat,
+                                            currentInstant = java.time.Instant.now()
+                                        )
+
+                                        val rowId = when (i) {
+                                            0 -> R.id.widget_mc_row_1
+                                            1 -> R.id.widget_mc_row_2
+                                            2 -> R.id.widget_mc_row_3
+                                            3 -> R.id.widget_mc_row_4
+                                            else -> R.id.widget_mc_row_5
+                                        }
+                                        val dividerId = when (i) {
+                                            0 -> R.id.widget_mc_divider_1
+                                            1 -> R.id.widget_mc_divider_2
+                                            2 -> R.id.widget_mc_divider_3
+                                            3 -> R.id.widget_mc_divider_4
+                                            else -> 0
+                                        }
+                                        val cityNameId = when (i) {
+                                            0 -> R.id.widget_mc_city_1
+                                            1 -> R.id.widget_mc_city_2
+                                            2 -> R.id.widget_mc_city_3
+                                            3 -> R.id.widget_mc_city_4
+                                            else -> R.id.widget_mc_city_5
+                                        }
+                                        val timeClockId = when (i) {
+                                            0 -> R.id.widget_mc_time_1
+                                            1 -> R.id.widget_mc_time_2
+                                            2 -> R.id.widget_mc_time_3
+                                            3 -> R.id.widget_mc_time_4
+                                            else -> R.id.widget_mc_time_5
+                                        }
+                                        val emojiId = when (i) {
+                                            0 -> R.id.widget_mc_emoji_1
+                                            1 -> R.id.widget_mc_emoji_2
+                                            2 -> R.id.widget_mc_emoji_3
+                                            3 -> R.id.widget_mc_emoji_4
+                                            else -> R.id.widget_mc_emoji_5
+                                        }
+                                        val tempId = when (i) {
+                                            0 -> R.id.widget_mc_temp_1
+                                            1 -> R.id.widget_mc_temp_2
+                                            2 -> R.id.widget_mc_temp_3
+                                            3 -> R.id.widget_mc_temp_4
+                                            else -> R.id.widget_mc_temp_5
+                                        }
+
+                                        views.setViewVisibility(rowId, View.VISIBLE)
+                                        if (dividerId != 0 && i < citiesToShow.size - 1) {
+                                            views.setViewVisibility(dividerId, View.VISIBLE)
+                                            views.setInt(dividerId, "setBackgroundColor", dividerColor)
+                                        }
+
+                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else city.name
+                                        views.setTextViewText(cityNameId, nameWithPin)
+                                        views.setTextColor(cityNameId, primaryTextColor)
+
+                                        val offsetId = when (i) {
+                                            0 -> R.id.widget_mc_offset_1
+                                            1 -> R.id.widget_mc_offset_2
+                                            2 -> R.id.widget_mc_offset_3
+                                            3 -> R.id.widget_mc_offset_4
+                                            else -> R.id.widget_mc_offset_5
+                                        }
+                                        views.setTextViewText(offsetId, cityTime.offsetString)
+                                        views.setTextColor(offsetId, mutedTextColor)
+
+                                        views.setTextViewText(timeClockId, if (cityTime.amPmString.isNotEmpty()) "${cityTime.timeString} ${cityTime.amPmString}" else cityTime.timeString)
+                                        views.setTextColor(timeClockId, primaryTextColor)
+
+                                        val emoji = TimeWeatherUtils.getWeatherEmoji(cityWeather.weatherCode, cityWeather.isDay)
+                                        views.setTextViewText(emojiId, emoji)
+
+                                        val tempStr = TimeWeatherUtils.formatTemperature(
+                                            tempC = cityWeather.temperatureCelsius,
+                                            tempF = cityWeather.temperatureFahrenheit,
+                                            unit = tempUnit
+                                        )
+                                        views.setTextViewText(tempId, formatTempCharSequence(tempStr, tempFontWeight))
+                                        views.setTextColor(tempId, primaryTextColor)
+
+                                        val cityAppIntent = Intent(context, MainActivity::class.java).apply {
+                                            putExtra("EXTRA_SECTION", "weather")
+                                            putExtra("EXTRA_CITY_ID", city.id)
+                                            data = android.net.Uri.parse("pixelweather://widget/city/$appWidgetId/${city.id}")
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                        }
+                                        val cityPendingIntent = PendingIntent.getActivity(
+                                            context,
+                                            70000 + appWidgetId + city.id.toInt(),
+                                            cityAppIntent,
+                                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                        )
+                                        views.setOnClickPendingIntent(rowId, cityPendingIntent)
+                                    }
+                                }
+                            }
+                        }
+
+                        // 5. FULL EXPANDED WIDGET (Hero Card)
                         else -> {
                             views.setOnClickPendingIntent(R.id.widget_settings_btn, settingsPendingIntent)
                             views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
@@ -770,6 +1110,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                 val highStr = TimeWeatherUtils.formatTempShort(weather.tempMaxCelsius, weather.tempMaxFahrenheit, tempUnit)
                                 val lowStr = TimeWeatherUtils.formatTempShort(weather.tempMinCelsius, weather.tempMinFahrenheit, tempUnit)
                                 views.setTextViewText(R.id.widget_high_low_text, "H: $highStr  L: $lowStr")
+                                 views.setTextViewText(R.id.widget_humidity_text, "💧 Humidity: ${weather.humidity}%")
+                                 views.setTextColor(R.id.widget_humidity_text, secondaryTextColor)
 
                                 val windSpeedFormatted = if (tempUnit == TemperatureUnit.FAHRENHEIT) {
                                     "${Math.round(weather.windSpeedKmh * 0.621371f)} mph"
@@ -779,9 +1121,9 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                                 val complicationSummary = if (config?.showSunCountdown == true) {
                                     val sunStr = TimeWeatherUtils.calculateSunCountdown(weather.sunrise, weather.sunset, timeResult.localHour, timeResult.localMinute)
-                                    "$sunStr · 💨 $windSpeedFormatted"
+                                    "🌅 $sunStr  ·  💨 $windSpeedFormatted  ·  UV ${Math.round(weather.uvIndex)}"
                                 } else {
-                                    "💧 ${weather.humidity}% · 💨 $windSpeedFormatted · UV ${Math.round(weather.uvIndex)}"
+                                    "💨 $windSpeedFormatted  ·  UV ${Math.round(weather.uvIndex)}"
                                 }
 
                                 views.setTextViewText(R.id.widget_metrics_text, complicationSummary)

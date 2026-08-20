@@ -150,29 +150,47 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/widget_high_low_text"
-                android:layout_width="wrap_content"
+            <!-- Line 1: High/Low & Humidity -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="H: 101°  L: 79°"
-                android:textColor="#CCFFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
+                <TextView
+                    android:id="@+id/widget_high_low_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="H: 101°  L: 79°"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/widget_humidity_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="💧 Humidity: 56%"
+                    android:textColor="#99FFFFFF"
+                    android:textSize="11sp"
+                    android:gravity="end"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <!-- Line 2: Sun Countdown, Wind, UV -->
             <TextView
                 android:id="@+id/widget_metrics_text"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="💧 56%  ·  💨 9 mph  ·  UV 0"
+                android:layout_marginTop="3dp"
+                android:text="🌅 Sunrise in 2h 2m  ·  💨 9 mph  ·  UV 0"
                 android:textColor="#99FFFFFF"
                 android:textSize="11sp"
-                android:gravity="end"
+                android:gravity="start"
                 android:singleLine="true"
                 android:ellipsize="end" />
         </LinearLayout>
