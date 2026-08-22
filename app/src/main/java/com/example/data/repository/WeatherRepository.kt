@@ -146,6 +146,15 @@ class WeatherRepository(private val context: Context) {
         triggerWidgetUpdate()
     }
 
+    suspend fun pinHomeLocation(cityId: Long) = withContext(Dispatchers.IO) {
+        val all = locationDao.getAllLocationsList()
+        val updated = all.map {
+            it.copy(isHomeLocation = (it.id == cityId))
+        }
+        locationDao.insertLocations(updated)
+        triggerWidgetUpdate()
+    }
+
     suspend fun deleteLocation(id: Long) = withContext(Dispatchers.IO) {
         locationDao.deleteLocationById(id)
         triggerWidgetUpdate()

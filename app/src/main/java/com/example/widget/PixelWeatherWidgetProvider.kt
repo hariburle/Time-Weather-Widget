@@ -321,7 +321,13 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                 try {
                     val repository = WeatherRepository(context)
                     val database = AppDatabase.getDatabase(context)
-                    val locations = database.locationDao().getAllLocationsList()
+                    val rawLocations = database.locationDao().getAllLocationsList()
+                    val locations = rawLocations.sortedWith(
+                        compareByDescending<com.example.data.local.SavedLocationEntity> { it.isCurrentLocation }
+                            .thenByDescending { it.isHomeLocation }
+                            .thenBy { it.orderIndex }
+                            .thenBy { it.id }
+                    )
                     val configEntity = database.configDao().getWidgetConfigDirect(appWidgetId) ?: database.configDao().getWidgetConfigDirect(1)
                     val config = configEntity?.toDomain()
 
@@ -529,7 +535,11 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                     views.setOnClickPendingIntent(R.id.widget_root, appPendingIntent)
 
-                    val primaryCityNameWithPin = if (domainCity != null) "${domainCity.name} 📍" else "Local 📍"
+                    val primaryCityNameWithPin = if (domainCity != null) {
+                        if (domainCity.isCurrentLocation) "${domainCity.name} 📍"
+                        else if (domainCity.isHomeLocation) "${domainCity.name} 🏠"
+                        else domainCity.name
+                    } else "Local 📍"
                     val primaryTimeZoneId = domainCity?.timezoneId ?: java.util.TimeZone.getDefault().id
                     val primaryClockFormat12 = if (clockFormat == ClockFormat.FORMAT_12H) "h:mm a" else "HH:mm"
                     val primaryClockFormat24 = "HH:mm"
@@ -891,7 +901,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
                                         views.setViewVisibility(colId, View.VISIBLE)
 
-                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else city.name
+                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else if (city.isHomeLocation) "${city.name} 🏠" else city.name
                                         views.setTextViewText(cityNameId, nameWithPin)
                                         views.setTextColor(cityNameId, primaryTextColor)
 
@@ -1004,7 +1014,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                             views.setInt(dividerId, "setBackgroundColor", dividerColor)
                                         }
 
-                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else city.name
+                                        val nameWithPin = if (city.isCurrentLocation) "${city.name} 📍" else if (city.isHomeLocation) "${city.name} 🏠" else city.name
                                         views.setTextViewText(cityNameId, nameWithPin)
                                         views.setTextColor(cityNameId, primaryTextColor)
 

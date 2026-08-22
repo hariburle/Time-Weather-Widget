@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
@@ -494,6 +495,91 @@ fun MainScreen(
                 }
             }
 
+            // 1b. Home Weather Banner (when away from home)
+            val homeCity = savedCities.firstOrNull { it.isHomeLocation }
+            val showHomeBanner = homeCity != null && activeCity != null && homeCity.id != activeCity.id
+            if (showHomeBanner && homeCity != null) {
+                val homeWeather = weatherMap[homeCity.id] ?: WeatherInfo()
+                val tempStr = when (widgetConfig.temperatureUnit) {
+                    com.example.data.model.TemperatureUnit.CELSIUS -> "${homeWeather.temperatureCelsius.toInt()}°C"
+                    com.example.data.model.TemperatureUnit.FAHRENHEIT -> "${homeWeather.temperatureFahrenheit.toInt()}°F"
+                    com.example.data.model.TemperatureUnit.BOTH -> "${homeWeather.temperatureCelsius.toInt()}°C / ${homeWeather.temperatureFahrenheit.toInt()}°F"
+                }
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF1E293B).copy(alpha = 0.6f))
+                            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                            .clickable {
+                                val index = savedCities.indexOfFirst { it.id == homeCity.id }
+                                if (index != -1) {
+                                    viewModel.selectCity(index)
+                                }
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFBBF24).copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Home,
+                                    contentDescription = "Home",
+                                    tint = Color(0xFFFBBF24),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Home Location Weather",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = Color(0xFF38BDF8),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Text(
+                                    text = homeCity.name,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Text(
+                                    text = homeWeather.weatherDescription,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = tempStr,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            )
+                            Text(
+                                text = "Tap to view",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Color(0xFF34D399)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
             // 2. Navigation Tab Pill Row (Pollen & Forecast vs Timezone Scrubber)
             item {
                 TabRow(
@@ -592,6 +678,7 @@ fun MainScreen(
             savedCities = savedCities,
             onCitySelected = { viewModel.addCityFromResult(it) },
             onDeleteCity = { viewModel.removeCity(it) },
+            onPinHome = { viewModel.pinHomeLocation(it) },
             onMoveCity = { from, to -> viewModel.moveCity(from, to) },
             onUseCurrentLocation = { requestLocationPermission() },
             onDismiss = { showSearchDialog = false }

@@ -72,7 +72,8 @@ data class TimezoneCity(
     val longitude: Double,
     val timezoneId: String, // e.g. "America/New_York"
     val isCurrentLocation: Boolean = false,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val isHomeLocation: Boolean = false
 )
 
 data class PollenInfo(

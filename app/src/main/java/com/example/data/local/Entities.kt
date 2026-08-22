@@ -20,7 +20,8 @@ data class SavedLocationEntity(
     val longitude: Double,
     val timezoneId: String,
     val isCurrentLocation: Boolean = false,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val isHomeLocation: Boolean = false
 ) {
     fun toDomain(): TimezoneCity {
         return TimezoneCity(
@@ -31,7 +32,8 @@ data class SavedLocationEntity(
             longitude = longitude,
             timezoneId = timezoneId,
             isCurrentLocation = isCurrentLocation,
-            orderIndex = orderIndex
+            orderIndex = orderIndex,
+            isHomeLocation = isHomeLocation
         )
     }
 
@@ -45,7 +47,8 @@ data class SavedLocationEntity(
                 longitude = city.longitude,
                 timezoneId = city.timezoneId,
                 isCurrentLocation = city.isCurrentLocation,
-                orderIndex = city.orderIndex
+                orderIndex = city.orderIndex,
+                isHomeLocation = city.isHomeLocation
             )
         }
     }

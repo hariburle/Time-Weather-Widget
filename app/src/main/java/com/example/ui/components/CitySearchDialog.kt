@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Public
@@ -70,6 +72,7 @@ fun CitySearchDialog(
     savedCities: List<TimezoneCity>,
     onCitySelected: (GeocodingResultDto) -> Unit,
     onDeleteCity: (Long) -> Unit,
+    onPinHome: (Long) -> Unit,
     onMoveCity: (Int, Int) -> Unit,
     onUseCurrentLocation: () -> Unit,
     onDismiss: () -> Unit
@@ -323,7 +326,7 @@ fun CitySearchDialog(
 
                                     Column {
                                         Text(
-                                            text = city.name + if (city.isCurrentLocation) " (Current)" else "",
+                                            text = city.name + if (city.isCurrentLocation) " (Current)" else "" + if (city.isHomeLocation) " 🏠" else "",
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 color = Color.White,
                                                 fontWeight = FontWeight.SemiBold
@@ -339,6 +342,19 @@ fun CitySearchDialog(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { onPinHome(city.id) },
+                                        modifier = Modifier.size(28.dp).testTag("pin_home_${city.name}")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (city.isHomeLocation) Icons.Filled.Home else Icons.Outlined.Home,
+                                            contentDescription = if (city.isHomeLocation) "Home Location" else "Pin as Home Location",
+                                            tint = if (city.isHomeLocation) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
+
                                     if (!city.isCurrentLocation && savedCities.size > 1) {
                                         IconButton(
                                             onClick = { onDeleteCity(city.id) },

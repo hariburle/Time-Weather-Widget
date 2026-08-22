@@ -260,6 +260,12 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun pinHomeLocation(cityId: Long) {
+        viewModelScope.launch {
+            repository.pinHomeLocation(cityId)
+        }
+    }
+
     fun moveCity(fromIndex: Int, toIndex: Int) {
         val currentList = savedCities.value.toMutableList()
         if (fromIndex in currentList.indices && toIndex in currentList.indices) {
