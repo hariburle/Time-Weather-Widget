@@ -50,6 +50,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     val allWidgetConfigs: StateFlow<List<WidgetCustomization>> = repository.allWidgetConfigs
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val allergyConfig: StateFlow<com.example.data.model.AllergyAlertPreferences> = repository.allergyConfig
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.example.data.model.AllergyAlertPreferences())
+
     private val _selectedCityIndex = MutableStateFlow(0)
     val selectedCityIndex: StateFlow<Int> = _selectedCityIndex.asStateFlow()
 
@@ -263,6 +266,25 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun pinHomeLocation(cityId: Long) {
         viewModelScope.launch {
             repository.pinHomeLocation(cityId)
+        }
+    }
+
+    fun updateAllergyPreferences(prefs: com.example.data.model.AllergyAlertPreferences) {
+        viewModelScope.launch {
+            repository.saveAllergyPreferences(prefs)
+        }
+    }
+
+    fun markMedicationTakenToday() {
+        viewModelScope.launch {
+            repository.markMedicationTakenToday()
+        }
+    }
+
+    fun testAllergyNotification() {
+        viewModelScope.launch {
+            val currentCity = savedCities.value.getOrNull(_selectedCityIndex.value)
+            repository.triggerTestAllergyNotification(currentCity)
         }
     }
 

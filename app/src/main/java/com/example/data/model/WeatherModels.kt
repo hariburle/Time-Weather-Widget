@@ -230,3 +230,35 @@ data class GeocodingResultDto(
     val admin1: String?,
     val timezone: String?
 )
+
+enum class AllergySensitivity(
+    val label: String,
+    val minRiskLevel: PollenRiskLevel,
+    val description: String
+) {
+    MODERATE("Moderate+ (Index 2+)", PollenRiskLevel.MODERATE, "Notifies on moderate, high, or peak seasonal spikes"),
+    HIGH("High+ (Index 3+ - Recommended)", PollenRiskLevel.HIGH, "Notifies when pollen count is elevated or severe"),
+    VERY_HIGH("Very High Only (Index 4+)", PollenRiskLevel.VERY_HIGH, "Notifies only on severe peak allergy days")
+}
+
+enum class AllergyLocationScope(
+    val label: String,
+    val subtitle: String
+) {
+    BOTH("Both Home (Dallas) & Current Visiting Location", "Checks wherever you are + your pinned home"),
+    CURRENT_ONLY("Current / Visiting Location Only", "Alerts based purely on your current GPS location"),
+    HOME_ONLY("Pinned Home Location Only", "Alerts only for your pinned home city")
+}
+
+data class AllergyAlertPreferences(
+    val enabled: Boolean = true,
+    val sensitivity: AllergySensitivity = AllergySensitivity.HIGH,
+    val locationScope: AllergyLocationScope = AllergyLocationScope.BOTH,
+    val alertHour: Int = 7,
+    val alertMinute: Int = 30,
+    val notifyAntihistamine: Boolean = true,
+    val customMedicationNote: String = "Antihistamine (Zyrtec / Claritin / Allegra)",
+    val lastNotifiedDate: String = "",
+    val medicationTakenToday: Boolean = false
+)
+

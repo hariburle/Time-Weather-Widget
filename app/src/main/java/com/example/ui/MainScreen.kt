@@ -120,7 +120,11 @@ fun MainScreen(
 
     var showSearchDialog by remember { mutableStateOf(false) }
     var showCustomizerSheet by remember { mutableStateOf(false) }
+    var showAllergySettings by remember { mutableStateOf(false) }
     var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Pollen & Weather, 1 = Timezone Travel
+
+    val allergyPreferences by viewModel.allergyConfig.collectAsStateWithLifecycle()
+    val allergySheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val activeWidgetIds by viewModel.activeWidgetIds.collectAsStateWithLifecycle()
     val activeWidgetIndex = activeWidgetIds.indexOf(selectedConfigId)
@@ -305,6 +309,17 @@ fun MainScreen(
                     }
 
                     IconButton(
+                        onClick = { showAllergySettings = true },
+                        modifier = Modifier.testTag("top_allergy_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Spa,
+                            contentDescription = "Seasonal Allergy & Pollen Alerts",
+                            tint = Color(0xFF34D399)
+                        )
+                    }
+
+                    IconButton(
                         onClick = { showSearchDialog = true },
                         modifier = Modifier.testTag("manage_timezones_button")
                     ) {
@@ -323,7 +338,7 @@ fun MainScreen(
                         modifier = Modifier.testTag("customize_widget_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Tune,
+                            imageVector = Icons.Filled.Settings,
                             contentDescription = "Customize widget",
                             tint = Color.White.copy(alpha = 0.8f)
                         )
@@ -625,9 +640,12 @@ fun MainScreen(
             if (selectedSectionTab == 0) {
                 // Pollen Radar
                 item {
-                    PollenRadarCard(
+                    com.example.ui.components.PollenRadarCard(
                         pollen = activeWeather.pollen,
-                        cityName = activeCity?.name ?: "Current Location"
+                        cityName = activeCity?.name ?: "Current Location",
+                        allergyPreferences = allergyPreferences,
+                        onOpenAllergySettings = { showAllergySettings = true },
+                        onMarkMedicationTaken = { viewModel.markMedicationTakenToday() }
                     )
                 }
 
@@ -708,6 +726,17 @@ fun MainScreen(
             allWidgetConfigs = allWidgetConfigs,
             is1x1Widget = viewModel.isWidget1x1(selectedConfigId),
             onDismiss = { showCustomizerSheet = false }
+        )
+    }
+
+    // Allergy Alert & Antihistamine Settings Bottom Sheet
+    if (showAllergySettings) {
+        com.example.ui.components.AllergySettingsDialog(
+            preferences = allergyPreferences,
+            onSavePreferences = { viewModel.updateAllergyPreferences(it) },
+            onSendTestNotification = { viewModel.testAllergyNotification() },
+            onDismiss = { showAllergySettings = false },
+            sheetState = allergySheetState
         )
     }
 }

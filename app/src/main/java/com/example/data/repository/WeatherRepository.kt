@@ -3,6 +3,7 @@ package com.example.data.repository
 import android.content.Context
 import com.example.data.api.ApiClient
 import com.example.data.local.AppDatabase
+import com.example.data.local.AllergyAlertEntity
 import com.example.data.local.SavedLocationEntity
 import com.example.data.local.WidgetConfigEntity
 import com.example.data.model.DailyForecast
@@ -26,6 +27,7 @@ class WeatherRepository(private val context: Context) {
     private val database = AppDatabase.getDatabase(context)
     private val locationDao = database.locationDao()
     private val configDao = database.configDao()
+    private val allergyDao = database.allergyDao()
     private val weatherApi = ApiClient.weatherService
     private val airQualityApi = ApiClient.airQualityService
     private val geocodingApi = ApiClient.geocodingService
@@ -41,6 +43,11 @@ class WeatherRepository(private val context: Context) {
 
     val widgetConfig: Flow<WidgetCustomization> = configDao.getWidgetConfig(1).map { entity ->
         entity?.toDomain() ?: WidgetCustomization()
+    }
+
+    val allergyConfig: Flow<com.example.data.model.AllergyAlertPreferences> = allergyDao.getAllergyConfigFlow().map { entity ->
+        val today = java.time.LocalDate.now().toString()
+        entity?.toDomain(today) ?: com.example.data.model.AllergyAlertPreferences()
     }
 
     val allWidgetConfigs: Flow<List<WidgetCustomization>> = configDao.getAllConfigsFlow().map { list ->
@@ -71,13 +78,23 @@ class WeatherRepository(private val context: Context) {
                     orderIndex = 0
                 ),
                 SavedLocationEntity(
+                    name = "Dallas",
+                    country = "United States",
+                    latitude = 32.7767,
+                    longitude = -96.7970,
+                    timezoneId = "America/Chicago",
+                    isCurrentLocation = false,
+                    isHomeLocation = true,
+                    orderIndex = 1
+                ),
+                SavedLocationEntity(
                     name = "London",
                     country = "United Kingdom",
                     latitude = 51.5074,
                     longitude = -0.1278,
                     timezoneId = "Europe/London",
                     isCurrentLocation = false,
-                    orderIndex = 1
+                    orderIndex = 2
                 ),
                 SavedLocationEntity(
                     name = "Tokyo",
@@ -86,20 +103,48 @@ class WeatherRepository(private val context: Context) {
                     longitude = 139.6503,
                     timezoneId = "Asia/Tokyo",
                     isCurrentLocation = false,
-                    orderIndex = 2
-                ),
-                SavedLocationEntity(
-                    name = "New York",
-                    country = "United States",
-                    latitude = 40.7128,
-                    longitude = -74.0060,
-                    timezoneId = "America/New_York",
-                    isCurrentLocation = false,
                     orderIndex = 3
                 )
             )
             locationDao.insertLocations(defaultCities)
             configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(WidgetCustomization()))
+            allergyDao.saveAllergyConfig(AllergyAlertEntity())
+            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, 7, 30)
+        }
+    }
+
+    suspend fun saveAllergyPreferences(prefs: com.example.data.model.AllergyAlertPreferences) = withContext(Dispatchers.IO) {
+        val today = java.time.LocalDate.now().toString()
+        allergyDao.saveAllergyConfig(AllergyAlertEntity.fromDomain(prefs, today))
+        if (prefs.enabled) {
+            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, prefs.alertHour, prefs.alertMinute)
+        } else {
+            com.example.worker.PollenAlertWorker.cancel(context)
+        }
+    }
+
+    suspend fun markMedicationTakenToday() = withContext(Dispatchers.IO) {
+        val today = java.time.LocalDate.now().toString()
+        allergyDao.updateMedicationTakenDate(today)
+    }
+
+    suspend fun triggerTestAllergyNotification(targetCity: TimezoneCity? = null) = withContext(Dispatchers.IO) {
+        val all = locationDao.getAllLocationsList()
+        val city = targetCity ?: all.firstOrNull { it.isHomeLocation }?.toDomain()
+            ?: all.firstOrNull { it.name.contains("Dallas", ignoreCase = true) }?.toDomain()
+            ?: all.firstOrNull()?.toDomain()
+
+        if (city != null) {
+            val weather = fetchWeatherAndPollen(city, forceRefresh = true)
+            val allergyConfigEntity = allergyDao.getAllergyConfigDirect()
+            val medicationNote = allergyConfigEntity?.customMedicationNote ?: "Antihistamine (Zyrtec / Claritin / Allegra)"
+            com.example.util.PollenNotificationManager.showPollenAlertNotification(
+                context = context,
+                city = city,
+                pollen = weather.pollen,
+                customMedication = medicationNote,
+                isTest = true
+            )
         }
     }
 

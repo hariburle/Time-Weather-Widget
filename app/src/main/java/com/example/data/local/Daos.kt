@@ -66,3 +66,22 @@ interface ConfigDao {
     @Query("DELETE FROM widget_config WHERE configId != 1")
     suspend fun deleteAllConfigsExceptDefault()
 }
+
+@Dao
+interface AllergyAlertDao {
+    @Query("SELECT * FROM allergy_alert_config WHERE id = 1 LIMIT 1")
+    fun getAllergyConfigFlow(): Flow<AllergyAlertEntity?>
+
+    @Query("SELECT * FROM allergy_alert_config WHERE id = 1 LIMIT 1")
+    suspend fun getAllergyConfigDirect(): AllergyAlertEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAllergyConfig(config: AllergyAlertEntity)
+
+    @Query("UPDATE allergy_alert_config SET lastNotifiedDate = :date, lastNotifiedLocation = :location WHERE id = 1")
+    suspend fun updateLastNotified(date: String, location: String)
+
+    @Query("UPDATE allergy_alert_config SET medicationTakenDate = :date WHERE id = 1")
+    suspend fun updateMedicationTakenDate(date: String)
+}
+

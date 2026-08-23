@@ -145,3 +145,51 @@ data class WidgetConfigEntity(
         }
     }
 }
+
+@Entity(tableName = "allergy_alert_config")
+data class AllergyAlertEntity(
+    @PrimaryKey
+    val id: Int = 1,
+    val enabled: Boolean = true,
+    val sensitivity: String = "HIGH",
+    val locationScope: String = "BOTH",
+    val alertHour: Int = 7,
+    val alertMinute: Int = 30,
+    val notifyAntihistamine: Boolean = true,
+    val customMedicationNote: String = "Antihistamine (Zyrtec / Claritin / Allegra)",
+    val lastNotifiedDate: String = "",
+    val lastNotifiedLocation: String = "",
+    val medicationTakenDate: String = ""
+) {
+    fun toDomain(todayDate: String = ""): com.example.data.model.AllergyAlertPreferences {
+        return com.example.data.model.AllergyAlertPreferences(
+            enabled = enabled,
+            sensitivity = try { com.example.data.model.AllergySensitivity.valueOf(sensitivity) } catch (_: Exception) { com.example.data.model.AllergySensitivity.HIGH },
+            locationScope = try { com.example.data.model.AllergyLocationScope.valueOf(locationScope) } catch (_: Exception) { com.example.data.model.AllergyLocationScope.BOTH },
+            alertHour = alertHour,
+            alertMinute = alertMinute,
+            notifyAntihistamine = notifyAntihistamine,
+            customMedicationNote = customMedicationNote,
+            lastNotifiedDate = lastNotifiedDate,
+            medicationTakenToday = medicationTakenDate.isNotEmpty() && medicationTakenDate == todayDate
+        )
+    }
+
+    companion object {
+        fun fromDomain(prefs: com.example.data.model.AllergyAlertPreferences, todayDate: String = ""): AllergyAlertEntity {
+            return AllergyAlertEntity(
+                id = 1,
+                enabled = prefs.enabled,
+                sensitivity = prefs.sensitivity.name,
+                locationScope = prefs.locationScope.name,
+                alertHour = prefs.alertHour,
+                alertMinute = prefs.alertMinute,
+                notifyAntihistamine = prefs.notifyAntihistamine,
+                customMedicationNote = prefs.customMedicationNote,
+                lastNotifiedDate = prefs.lastNotifiedDate,
+                medicationTakenDate = if (prefs.medicationTakenToday && todayDate.isNotEmpty()) todayDate else ""
+            )
+        }
+    }
+}
+
