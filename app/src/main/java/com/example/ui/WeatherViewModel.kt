@@ -220,6 +220,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             }
             _weatherMap.value = updatedMap
             _isLoadingWeather.value = false
+            try {
+                repository.triggerWidgetUpdate(forceRefresh = forceRefresh)
+            } catch (_: Exception) {}
         }
     }
 
@@ -278,6 +281,20 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun markMedicationTakenToday() {
         viewModelScope.launch {
             repository.markMedicationTakenToday()
+        }
+    }
+
+    fun testPollenNotification() {
+        viewModelScope.launch {
+            val currentCity = savedCities.value.getOrNull(_selectedCityIndex.value)
+            repository.triggerTestPollenNotification(currentCity)
+        }
+    }
+
+    fun testMedicationNotification() {
+        viewModelScope.launch {
+            val currentCity = savedCities.value.getOrNull(_selectedCityIndex.value)
+            repository.triggerTestMedicationNotification(currentCity)
         }
     }
 

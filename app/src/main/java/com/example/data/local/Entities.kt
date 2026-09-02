@@ -151,26 +151,52 @@ data class AllergyAlertEntity(
     @PrimaryKey
     val id: Int = 1,
     val enabled: Boolean = true,
+    val pollenAlertEnabled: Boolean = true,
+    val pollenAlertHour: Int = 7,
+    val pollenAlertMinute: Int = 0,
+    val medicationReminderEnabled: Boolean = true,
+    val medicationHour: Int = 8,
+    val medicationMinute: Int = 0,
+    val medicationTiming: String = "MORNING",
+    val morningMedicationHour: Int = 8,
+    val morningMedicationMinute: Int = 0,
+    val eveningMedicationHour: Int = 20,
+    val eveningMedicationMinute: Int = 0,
     val sensitivity: String = "HIGH",
     val locationScope: String = "BOTH",
-    val alertHour: Int = 7,
-    val alertMinute: Int = 30,
-    val notifyAntihistamine: Boolean = true,
     val customMedicationNote: String = "Antihistamine (Zyrtec / Claritin / Allegra)",
+    val notifyAntihistamine: Boolean = true,
+    val alertHour: Int = 7,
+    val alertMinute: Int = 0,
     val lastNotifiedDate: String = "",
+    val lastPollenNotifiedDate: String = "",
+    val lastMedicationNotifiedDate: String = "",
     val lastNotifiedLocation: String = "",
     val medicationTakenDate: String = ""
 ) {
     fun toDomain(todayDate: String = ""): com.example.data.model.AllergyAlertPreferences {
         return com.example.data.model.AllergyAlertPreferences(
             enabled = enabled,
+            pollenAlertEnabled = pollenAlertEnabled,
+            pollenAlertHour = pollenAlertHour,
+            pollenAlertMinute = pollenAlertMinute,
+            medicationReminderEnabled = medicationReminderEnabled,
+            medicationHour = medicationHour,
+            medicationMinute = medicationMinute,
+            medicationTiming = medicationTiming,
+            morningMedicationHour = if (morningMedicationHour != 0) morningMedicationHour else if (medicationTiming == "MORNING") medicationHour else 8,
+            morningMedicationMinute = morningMedicationMinute,
+            eveningMedicationHour = if (eveningMedicationHour != 0) eveningMedicationHour else if (medicationTiming == "EVENING") medicationHour else 20,
+            eveningMedicationMinute = eveningMedicationMinute,
             sensitivity = try { com.example.data.model.AllergySensitivity.valueOf(sensitivity) } catch (_: Exception) { com.example.data.model.AllergySensitivity.HIGH },
             locationScope = try { com.example.data.model.AllergyLocationScope.valueOf(locationScope) } catch (_: Exception) { com.example.data.model.AllergyLocationScope.BOTH },
+            customMedicationNote = customMedicationNote,
+            notifyAntihistamine = notifyAntihistamine,
             alertHour = alertHour,
             alertMinute = alertMinute,
-            notifyAntihistamine = notifyAntihistamine,
-            customMedicationNote = customMedicationNote,
             lastNotifiedDate = lastNotifiedDate,
+            lastPollenNotifiedDate = if (lastPollenNotifiedDate.isNotEmpty()) lastPollenNotifiedDate else lastNotifiedDate,
+            lastMedicationNotifiedDate = lastMedicationNotifiedDate,
             medicationTakenToday = medicationTakenDate.isNotEmpty() && medicationTakenDate == todayDate
         )
     }
@@ -180,16 +206,131 @@ data class AllergyAlertEntity(
             return AllergyAlertEntity(
                 id = 1,
                 enabled = prefs.enabled,
+                pollenAlertEnabled = prefs.pollenAlertEnabled,
+                pollenAlertHour = prefs.pollenAlertHour,
+                pollenAlertMinute = prefs.pollenAlertMinute,
+                medicationReminderEnabled = prefs.medicationReminderEnabled,
+                medicationHour = prefs.medicationHour,
+                medicationMinute = prefs.medicationMinute,
+                medicationTiming = prefs.medicationTiming,
+                morningMedicationHour = prefs.morningMedicationHour,
+                morningMedicationMinute = prefs.morningMedicationMinute,
+                eveningMedicationHour = prefs.eveningMedicationHour,
+                eveningMedicationMinute = prefs.eveningMedicationMinute,
                 sensitivity = prefs.sensitivity.name,
                 locationScope = prefs.locationScope.name,
-                alertHour = prefs.alertHour,
-                alertMinute = prefs.alertMinute,
-                notifyAntihistamine = prefs.notifyAntihistamine,
                 customMedicationNote = prefs.customMedicationNote,
+                notifyAntihistamine = prefs.notifyAntihistamine,
+                alertHour = prefs.pollenAlertHour,
+                alertMinute = prefs.pollenAlertMinute,
                 lastNotifiedDate = prefs.lastNotifiedDate,
+                lastPollenNotifiedDate = prefs.lastPollenNotifiedDate.ifEmpty { prefs.lastNotifiedDate },
+                lastMedicationNotifiedDate = prefs.lastMedicationNotifiedDate,
                 medicationTakenDate = if (prefs.medicationTakenToday && todayDate.isNotEmpty()) todayDate else ""
             )
         }
     }
 }
+
+@Entity(tableName = "cached_weather")
+data class CachedWeatherEntity(
+    @PrimaryKey
+    val locationKey: String, // "${latitude},${longitude}"
+    val temperatureCelsius: Float,
+    val temperatureFahrenheit: Float,
+    val apparentTemperatureCelsius: Float,
+    val apparentTemperatureFahrenheit: Float,
+    val weatherCode: Int,
+    val weatherDescription: String,
+    val isDay: Boolean,
+    val humidity: Int,
+    val windSpeedKmh: Float,
+    val uvIndex: Float,
+    val tempMaxCelsius: Float,
+    val tempMinCelsius: Float,
+    val tempMaxFahrenheit: Float,
+    val tempMinFahrenheit: Float,
+    val sunrise: String,
+    val sunset: String,
+    val treePollen: Float,
+    val grassPollen: Float,
+    val weedPollen: Float,
+    val ragweedPollen: Float,
+    val usAqi: Int,
+    val pm25: Float,
+    val pollenRiskLevel: String,
+    val dominantPollen: String,
+    val lastUpdatedMillis: Long
+) {
+    fun toDomain(): com.example.data.model.WeatherInfo {
+        val risk = try {
+            com.example.data.model.PollenRiskLevel.valueOf(pollenRiskLevel)
+        } catch (_: Exception) {
+            com.example.data.model.PollenRiskLevel.LOW
+        }
+        val pollen = com.example.data.model.PollenInfo(
+            treePollen = treePollen,
+            grassPollen = grassPollen,
+            weedPollen = weedPollen,
+            ragweedPollen = ragweedPollen,
+            usAqi = usAqi,
+            pm25 = pm25,
+            riskLevel = risk,
+            dominantPollen = dominantPollen
+        )
+        return com.example.data.model.WeatherInfo(
+            temperatureCelsius = temperatureCelsius,
+            temperatureFahrenheit = temperatureFahrenheit,
+            apparentTemperatureCelsius = apparentTemperatureCelsius,
+            apparentTemperatureFahrenheit = apparentTemperatureFahrenheit,
+            weatherCode = weatherCode,
+            weatherDescription = weatherDescription,
+            isDay = isDay,
+            humidity = humidity,
+            windSpeedKmh = windSpeedKmh,
+            uvIndex = uvIndex,
+            tempMaxCelsius = tempMaxCelsius,
+            tempMinCelsius = tempMinCelsius,
+            tempMaxFahrenheit = tempMaxFahrenheit,
+            tempMinFahrenheit = tempMinFahrenheit,
+            sunrise = sunrise,
+            sunset = sunset,
+            pollen = pollen
+        )
+    }
+
+    companion object {
+        fun fromDomain(key: String, info: com.example.data.model.WeatherInfo, updatedMillis: Long = System.currentTimeMillis()): CachedWeatherEntity {
+            return CachedWeatherEntity(
+                locationKey = key,
+                temperatureCelsius = info.temperatureCelsius,
+                temperatureFahrenheit = info.temperatureFahrenheit,
+                apparentTemperatureCelsius = info.apparentTemperatureCelsius,
+                apparentTemperatureFahrenheit = info.apparentTemperatureFahrenheit,
+                weatherCode = info.weatherCode,
+                weatherDescription = info.weatherDescription,
+                isDay = info.isDay,
+                humidity = info.humidity,
+                windSpeedKmh = info.windSpeedKmh,
+                uvIndex = info.uvIndex,
+                tempMaxCelsius = info.tempMaxCelsius,
+                tempMinCelsius = info.tempMinCelsius,
+                tempMaxFahrenheit = info.tempMaxFahrenheit,
+                tempMinFahrenheit = info.tempMinFahrenheit,
+                sunrise = info.sunrise,
+                sunset = info.sunset,
+                treePollen = info.pollen.treePollen,
+                grassPollen = info.pollen.grassPollen,
+                weedPollen = info.pollen.weedPollen,
+                ragweedPollen = info.pollen.ragweedPollen,
+                usAqi = info.pollen.usAqi,
+                pm25 = info.pollen.pm25,
+                pollenRiskLevel = info.pollen.riskLevel.name,
+                dominantPollen = info.pollen.dominantPollen,
+                lastUpdatedMillis = updatedMillis
+            )
+        }
+    }
+}
+
 

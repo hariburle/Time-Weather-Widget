@@ -734,6 +734,8 @@ fun MainScreen(
         com.example.ui.components.AllergySettingsDialog(
             preferences = allergyPreferences,
             onSavePreferences = { viewModel.updateAllergyPreferences(it) },
+            onSendTestPollenNotification = { viewModel.testPollenNotification() },
+            onSendTestMedicationNotification = { viewModel.testMedicationNotification() },
             onSendTestNotification = { viewModel.testAllergyNotification() },
             onDismiss = { showAllergySettings = false },
             sheetState = allergySheetState

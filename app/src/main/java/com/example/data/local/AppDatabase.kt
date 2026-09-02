@@ -6,14 +6,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [SavedLocationEntity::class, WidgetConfigEntity::class, AllergyAlertEntity::class],
-    version = 7,
+    entities = [SavedLocationEntity::class, WidgetConfigEntity::class, AllergyAlertEntity::class, CachedWeatherEntity::class],
+    version = 10,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun locationDao(): LocationDao
     abstract fun configDao(): ConfigDao
     abstract fun allergyDao(): AllergyAlertDao
+    abstract fun cachedWeatherDao(): CachedWeatherDao
+
 
     companion object {
         @Volatile

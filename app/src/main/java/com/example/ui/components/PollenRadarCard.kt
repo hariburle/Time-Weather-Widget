@@ -153,7 +153,75 @@ fun PollenRadarCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Seasonal Health & Antihistamine Advice Card
+        // Health Advice Box (Guidance)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF1E293B))
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.HealthAndSafety,
+                contentDescription = "Health guidance",
+                tint = riskColor,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = risk.advice,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = Color.White.copy(alpha = 0.85f),
+                    lineHeight = 16.sp
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Allergen Breakdown Meters
+        PollenMeterRow(
+            label = "Tree Pollen (Birch / Alder)",
+            icon = Icons.Filled.Park,
+            value = pollen.treePollen,
+            maxScale = 80f,
+            accentColor = Color(0xFF4ADE80)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        PollenMeterRow(
+            label = "Grass Pollen",
+            icon = Icons.Filled.Grass,
+            value = pollen.grassPollen,
+            maxScale = 50f,
+            accentColor = Color(0xFFFACC15)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        PollenMeterRow(
+            label = "Weed & Ragweed",
+            icon = Icons.Filled.Coronavirus,
+            value = pollen.weedPollen + pollen.ragweedPollen,
+            maxScale = 40f,
+            accentColor = Color(0xFFFB7185)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        PollenMeterRow(
+            label = "Air Quality (US AQI: ${pollen.usAqi}, PM2.5: ${pollen.pm25})",
+            icon = Icons.Filled.Air,
+            value = pollen.usAqi.toFloat(),
+            maxScale = 150f,
+            accentColor = Color(0xFF38BDF8)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Seasonal Health & Antihistamine Advice Card (Alert & Config)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -297,74 +365,6 @@ fun PollenRadarCard(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Allergen Breakdown Meters
-        PollenMeterRow(
-            label = "Tree Pollen (Birch / Alder)",
-            icon = Icons.Filled.Park,
-            value = pollen.treePollen,
-            maxScale = 80f,
-            accentColor = Color(0xFF4ADE80)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        PollenMeterRow(
-            label = "Grass Pollen",
-            icon = Icons.Filled.Grass,
-            value = pollen.grassPollen,
-            maxScale = 50f,
-            accentColor = Color(0xFFFACC15)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        PollenMeterRow(
-            label = "Weed & Ragweed",
-            icon = Icons.Filled.Coronavirus,
-            value = pollen.weedPollen + pollen.ragweedPollen,
-            maxScale = 40f,
-            accentColor = Color(0xFFFB7185)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        PollenMeterRow(
-            label = "Air Quality (US AQI: ${pollen.usAqi}, PM2.5: ${pollen.pm25})",
-            icon = Icons.Filled.Air,
-            value = pollen.usAqi.toFloat(),
-            maxScale = 150f,
-            accentColor = Color(0xFF38BDF8)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Health Advice Box
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1E293B))
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Filled.HealthAndSafety,
-                contentDescription = "Health guidance",
-                tint = riskColor,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = risk.advice,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color.White.copy(alpha = 0.85f),
-                    lineHeight = 16.sp
-                )
-            )
-        }
     }
 }
 
@@ -408,9 +408,11 @@ private fun PollenMeterRow(
 
             Text(
                 text = when {
-                    value > (maxScale * 0.6f) -> "High"
-                    value > (maxScale * 0.25f) -> "Moderate"
-                    else -> "Low"
+                    value <= 0.1f -> "None"
+                    value <= (maxScale * 0.15f) -> "Low"
+                    value <= (maxScale * 0.45f) -> "Moderate"
+                    value <= (maxScale * 0.75f) -> "High"
+                    else -> "Very High"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = accentColor,

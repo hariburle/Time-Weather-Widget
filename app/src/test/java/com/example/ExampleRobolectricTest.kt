@@ -44,4 +44,47 @@ class ExampleRobolectricTest {
     )
     assertEquals("12:30", timeResult.timeString)
   }
+
+  @Test
+  fun `test allergy preferences independent configuration`() {
+    val prefs = com.example.data.model.AllergyAlertPreferences(
+      pollenAlertEnabled = true,
+      pollenAlertHour = 7,
+      pollenAlertMinute = 0,
+      medicationReminderEnabled = true,
+      medicationHour = 8,
+      medicationMinute = 30,
+      morningMedicationHour = 8,
+      morningMedicationMinute = 30,
+      eveningMedicationHour = 20,
+      eveningMedicationMinute = 30,
+      customMedicationNote = "Zyrtec 10mg"
+    )
+    assertEquals(true, prefs.pollenAlertEnabled)
+    assertEquals(7, prefs.pollenAlertHour)
+    assertEquals(true, prefs.medicationReminderEnabled)
+    assertEquals(8, prefs.medicationHour)
+    assertEquals(8, prefs.morningMedicationHour)
+    assertEquals(20, prefs.eveningMedicationHour)
+    assertEquals("Zyrtec 10mg", prefs.customMedicationNote)
+
+    val entity = com.example.data.local.AllergyAlertEntity.fromDomain(prefs)
+    val restored = entity.toDomain()
+    assertEquals(8, restored.morningMedicationHour)
+    assertEquals(20, restored.eveningMedicationHour)
+    assertEquals(30, restored.morningMedicationMinute)
+    assertEquals(30, restored.eveningMedicationMinute)
+  }
+
+  @Test
+  fun `test pollen notification manager channels`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.util.PollenNotificationManager.createNotificationChannels(context)
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+    val pollenChannel = notificationManager.getNotificationChannel(com.example.util.PollenNotificationManager.CHANNEL_POLLEN_ID)
+    val medChannel = notificationManager.getNotificationChannel(com.example.util.PollenNotificationManager.CHANNEL_MEDICATION_ID)
+
+    assertNotNull(pollenChannel)
+    assertNotNull(medChannel)
+  }
 }

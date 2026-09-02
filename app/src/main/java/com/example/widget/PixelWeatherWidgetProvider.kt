@@ -105,11 +105,46 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_BOOT_COMPLETED -> {
-                val appWidgetManager = AppWidgetManager.getInstance(context)
-                val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
-                val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
-                for (id in allWidgetIds) {
-                    updateAppWidget(context, appWidgetManager, id)
+                val isTimezoneChanged = intent.action == Intent.ACTION_TIMEZONE_CHANGED
+                val isRefreshAction = intent.data?.toString()?.contains("refresh") == true
+                val shouldForce = isTimezoneChanged || isRefreshAction
+
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val repository = WeatherRepository(context)
+                        val database = AppDatabase.getDatabase(context)
+                        if (database.locationDao().getLocationCount() == 0) {
+                            repository.initializeDefaultDataIfEmpty()
+                        }
+                        if (shouldForce) {
+                            repository.clearCache()
+                        }
+                        
+                        if (isTimezoneChanged) {
+                            val locationDao = database.locationDao()
+                            val currentSystemTz = java.util.TimeZone.getDefault().id
+                            
+                            val currentLoc = locationDao.getAllLocationsList().firstOrNull { it.isCurrentLocation }
+                            if (currentLoc != null && currentLoc.timezoneId != currentSystemTz) {
+                                val updatedLoc = currentLoc.copy(timezoneId = currentSystemTz)
+                                locationDao.insertLocation(updatedLoc)
+                            }
+                        }
+
+                        val appWidgetManager = AppWidgetManager.getInstance(context)
+                        val thisWidget = ComponentName(context, PixelWeatherWidgetProvider::class.java)
+                        val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
+                        for (id in allWidgetIds) {
+                            updateAppWidget(context, appWidgetManager, id, forceRefresh = shouldForce)
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        try {
+                            pendingResult.finish()
+                        } catch (_: Exception) {}
+                    }
                 }
             }
             ACTION_NEXT_SECONDARY -> {
@@ -274,6 +309,9 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
         fun schedulePeriodicUpdates(context: Context) {
             try {
+                // Schedule WorkManager periodic sync
+                com.example.worker.WeatherWidgetWorker.schedulePeriodicSync(context)
+
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager ?: return
                 val intent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
                     action = ACTION_UPDATE_WIDGET
@@ -297,6 +335,8 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
 
         fun cancelPeriodicUpdates(context: Context) {
             try {
+                com.example.worker.WeatherWidgetWorker.cancel(context)
+
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager ?: return
                 val intent = Intent(context, PixelWeatherWidgetProvider::class.java).apply {
                     action = ACTION_UPDATE_WIDGET
@@ -316,20 +356,32 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, forceRefresh: Boolean = false) {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val repository = WeatherRepository(context)
                     val database = AppDatabase.getDatabase(context)
-                    val rawLocations = database.locationDao().getAllLocationsList()
+                    var rawLocations = database.locationDao().getAllLocationsList()
+                    if (rawLocations.isEmpty()) {
+                        repository.initializeDefaultDataIfEmpty()
+                        rawLocations = database.locationDao().getAllLocationsList()
+                    }
                     val locations = rawLocations.sortedWith(
                         compareByDescending<com.example.data.local.SavedLocationEntity> { it.isCurrentLocation }
                             .thenByDescending { it.isHomeLocation }
                             .thenBy { it.orderIndex }
                             .thenBy { it.id }
                     )
-                    val configEntity = database.configDao().getWidgetConfigDirect(appWidgetId) ?: database.configDao().getWidgetConfigDirect(1)
-                    val config = configEntity?.toDomain()
+                    var configEntity = database.configDao().getWidgetConfigDirect(appWidgetId)
+                    if (configEntity == null) {
+                        val defaultCustomization = com.example.data.model.WidgetCustomization(
+                            configId = appWidgetId,
+                            widgetNickname = "Widget #$appWidgetId"
+                        )
+                        configEntity = com.example.data.local.WidgetConfigEntity.fromDomain(defaultCustomization, configId = appWidgetId)
+                        database.configDao().saveWidgetConfig(configEntity)
+                    }
+                    val config = configEntity.toDomain()
 
                     // Sizing measurements from launcher
                     val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
@@ -406,7 +458,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                         ?: locations.firstOrNull()
 
                     val domainCity = primaryCityEntity?.toDomain()
-                    val weather = domainCity?.let { repository.fetchWeatherAndPollen(it) }
+                    val weather = domainCity?.let { repository.fetchWeatherAndPollen(it, forceRefresh = forceRefresh) }
 
                     val timeResult = if (domainCity != null) {
                         TimeWeatherUtils.getFormattedTimeForZone(
@@ -743,7 +795,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                 views.setViewVisibility(R.id.widget_sq_bottom_row, View.VISIBLE)
 
                                 val secCity = secondaryLocations.first().toDomain()
-                                val secWeather = repository.fetchWeatherAndPollen(secCity)
+                                val secWeather = repository.fetchWeatherAndPollen(secCity, forceRefresh = forceRefresh)
 
                                 views.setTextViewText(R.id.widget_sq_sec_city, secCity.name)
                                 views.setString(R.id.widget_sq_sec_clock, "setTimeZone", secCity.timezoneId)
@@ -866,7 +918,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                     for (i in citiesToShow.indices) {
                                         val cityEntity = citiesToShow[i]
                                         val city = cityEntity.toDomain()
-                                        val cityWeather = repository.fetchWeatherAndPollen(city)
+                                        val cityWeather = repository.fetchWeatherAndPollen(city, forceRefresh = forceRefresh)
                                         val cityTime = TimeWeatherUtils.getFormattedTimeForZone(
                                             timezoneId = city.timezoneId,
                                             clockFormat = clockFormat,
@@ -958,7 +1010,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                     for (i in citiesToShow.indices) {
                                         val cityEntity = citiesToShow[i]
                                         val city = cityEntity.toDomain()
-                                        val cityWeather = repository.fetchWeatherAndPollen(city)
+                                        val cityWeather = repository.fetchWeatherAndPollen(city, forceRefresh = forceRefresh)
                                         val cityTime = TimeWeatherUtils.getFormattedTimeForZone(
                                             timezoneId = city.timezoneId,
                                             clockFormat = clockFormat,
@@ -1153,7 +1205,7 @@ class PixelWeatherWidgetProvider : AppWidgetProvider() {
                                     for (i in rowsToShow.indices) {
                                         val cityEntity = rowsToShow[i]
                                         val secondaryCity = cityEntity.toDomain()
-                                        val secWeather = repository.fetchWeatherAndPollen(secondaryCity)
+                                        val secWeather = repository.fetchWeatherAndPollen(secondaryCity, forceRefresh = forceRefresh)
                                         val secTimeResult = TimeWeatherUtils.getFormattedTimeForZone(
                                             timezoneId = secondaryCity.timezoneId,
                                             clockFormat = clockFormat,

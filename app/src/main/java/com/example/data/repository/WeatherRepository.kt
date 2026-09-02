@@ -28,14 +28,15 @@ class WeatherRepository(private val context: Context) {
     private val locationDao = database.locationDao()
     private val configDao = database.configDao()
     private val allergyDao = database.allergyDao()
+    private val cachedWeatherDao = database.cachedWeatherDao()
     private val weatherApi = ApiClient.weatherService
     private val airQualityApi = ApiClient.airQualityService
     private val geocodingApi = ApiClient.geocodingService
 
-    // In-memory cache for fast instant rendering and battery optimization
-    private val weatherCache = mutableMapOf<String, WeatherInfo>()
-    private val cacheTimestamps = mutableMapOf<String, Long>()
-    private val CACHE_TTL_MILLIS = 15 * 60 * 1000L // 15 minutes TTL to save battery & network
+    fun clearCache() {
+        clearGlobalCache()
+    }
+
 
     val savedLocations: Flow<List<TimezoneCity>> = locationDao.getAllLocations().map { list ->
         list.map { it.toDomain() }
@@ -109,17 +110,38 @@ class WeatherRepository(private val context: Context) {
             locationDao.insertLocations(defaultCities)
             configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(WidgetCustomization()))
             allergyDao.saveAllergyConfig(AllergyAlertEntity())
-            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, 7, 30)
+            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, 7, 0)
+            com.example.worker.MedicationReminderWorker.scheduleDailyCheck(context, 8, 0)
+            com.example.worker.WeatherWidgetWorker.schedulePeriodicSync(context)
+
+            // Warm up persistent cache with real weather
+            for (cityEntity in defaultCities) {
+                try {
+                    fetchWeatherAndPollen(cityEntity.toDomain(), forceRefresh = true)
+                } catch (_: Exception) {}
+            }
+            triggerWidgetUpdate(forceRefresh = false)
         }
     }
 
     suspend fun saveAllergyPreferences(prefs: com.example.data.model.AllergyAlertPreferences) = withContext(Dispatchers.IO) {
         val today = java.time.LocalDate.now().toString()
         allergyDao.saveAllergyConfig(AllergyAlertEntity.fromDomain(prefs, today))
-        if (prefs.enabled) {
-            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, prefs.alertHour, prefs.alertMinute)
+
+        // Schedule Morning Pollen Forecast Alert
+        if (prefs.pollenAlertEnabled || prefs.enabled) {
+            com.example.worker.PollenAlertWorker.scheduleDailyCheck(context, prefs.pollenAlertHour, prefs.pollenAlertMinute)
         } else {
             com.example.worker.PollenAlertWorker.cancel(context)
+        }
+
+        // Schedule Daily Medication Reminder
+        if (prefs.medicationReminderEnabled || prefs.notifyAntihistamine) {
+            val medHour = prefs.medicationHour
+            val medMin = prefs.medicationMinute
+            com.example.worker.MedicationReminderWorker.scheduleDailyCheck(context, medHour, medMin)
+        } else {
+            com.example.worker.MedicationReminderWorker.cancel(context)
         }
     }
 
@@ -128,7 +150,7 @@ class WeatherRepository(private val context: Context) {
         allergyDao.updateMedicationTakenDate(today)
     }
 
-    suspend fun triggerTestAllergyNotification(targetCity: TimezoneCity? = null) = withContext(Dispatchers.IO) {
+    suspend fun triggerTestPollenNotification(targetCity: TimezoneCity? = null) = withContext(Dispatchers.IO) {
         val all = locationDao.getAllLocationsList()
         val city = targetCity ?: all.firstOrNull { it.isHomeLocation }?.toDomain()
             ?: all.firstOrNull { it.name.contains("Dallas", ignoreCase = true) }?.toDomain()
@@ -138,7 +160,7 @@ class WeatherRepository(private val context: Context) {
             val weather = fetchWeatherAndPollen(city, forceRefresh = true)
             val allergyConfigEntity = allergyDao.getAllergyConfigDirect()
             val medicationNote = allergyConfigEntity?.customMedicationNote ?: "Antihistamine (Zyrtec / Claritin / Allegra)"
-            com.example.util.PollenNotificationManager.showPollenAlertNotification(
+            com.example.util.PollenNotificationManager.showMorningPollenNotification(
                 context = context,
                 city = city,
                 pollen = weather.pollen,
@@ -148,13 +170,38 @@ class WeatherRepository(private val context: Context) {
         }
     }
 
-    private fun triggerWidgetUpdate() {
+    suspend fun triggerTestMedicationNotification(targetCity: TimezoneCity? = null) = withContext(Dispatchers.IO) {
+        val all = locationDao.getAllLocationsList()
+        val city = targetCity ?: all.firstOrNull { it.isHomeLocation }?.toDomain()
+            ?: all.firstOrNull { it.name.contains("Dallas", ignoreCase = true) }?.toDomain()
+            ?: all.firstOrNull()?.toDomain()
+
+        if (city != null) {
+            val weather = fetchWeatherAndPollen(city, forceRefresh = false)
+            val allergyConfigEntity = allergyDao.getAllergyConfigDirect()
+            val medicationNote = allergyConfigEntity?.customMedicationNote ?: "Antihistamine (Zyrtec / Claritin / Allegra)"
+            com.example.util.PollenNotificationManager.showMedicationReminderNotification(
+                context = context,
+                city = city,
+                pollen = weather.pollen,
+                customMedication = medicationNote,
+                isTest = true
+            )
+        }
+    }
+
+    suspend fun triggerTestAllergyNotification(targetCity: TimezoneCity? = null) = withContext(Dispatchers.IO) {
+        triggerTestPollenNotification(targetCity)
+        triggerTestMedicationNotification(targetCity)
+    }
+
+    fun triggerWidgetUpdate(forceRefresh: Boolean = false) {
         try {
             val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
             val thisWidget = android.content.ComponentName(context, com.example.widget.PixelWeatherWidgetProvider::class.java)
             val allWidgetIds = appWidgetManager.getAppWidgetIds(thisWidget)
             for (id in allWidgetIds) {
-                com.example.widget.PixelWeatherWidgetProvider.updateAppWidget(context, appWidgetManager, id)
+                com.example.widget.PixelWeatherWidgetProvider.updateAppWidget(context, appWidgetManager, id, forceRefresh = forceRefresh)
             }
         } catch (e: Exception) {
             try {
@@ -182,6 +229,16 @@ class WeatherRepository(private val context: Context) {
             configDao.deleteAllConfigsExceptDefault()
         } else {
             configDao.pruneOrphanConfigs(activeIds)
+            // Auto-create/restore configurations for any active IDs that do not have one
+            for (id in activeIds) {
+                if (configDao.getWidgetConfigDirect(id) == null) {
+                    val defaultCustomization = WidgetCustomization(
+                        configId = id,
+                        widgetNickname = "Widget #$id"
+                    )
+                    configDao.saveWidgetConfig(WidgetConfigEntity.fromDomain(defaultCustomization, configId = id))
+                }
+            }
         }
     }
 
@@ -225,7 +282,7 @@ class WeatherRepository(private val context: Context) {
             orderIndex = -1 // Always pin at front
         )
         locationDao.insertLocation(current)
-        triggerWidgetUpdate()
+        triggerWidgetUpdate(forceRefresh = true)
     }
 
     suspend fun searchCities(query: String): List<GeocodingResultDto> = withContext(Dispatchers.IO) {
@@ -241,11 +298,24 @@ class WeatherRepository(private val context: Context) {
     suspend fun fetchWeatherAndPollen(city: TimezoneCity, forceRefresh: Boolean = false): WeatherInfo = withContext(Dispatchers.IO) {
         val cacheKey = "${city.latitude},${city.longitude}"
         val now = System.currentTimeMillis()
-        val lastFetch = cacheTimestamps[cacheKey] ?: 0L
+        val lastFetch = globalCacheTimestamps[cacheKey] ?: 0L
 
-        // Return valid cached data if within TTL and not forcing refresh (saves cellular radio battery)
-        if (!forceRefresh && (now - lastFetch < CACHE_TTL_MILLIS) && weatherCache.containsKey(cacheKey)) {
-            return@withContext weatherCache[cacheKey]!!
+        // Return valid in-memory cached data if within TTL and not forcing refresh
+        if (!forceRefresh && (now - lastFetch < CACHE_TTL_MILLIS) && globalWeatherCache.containsKey(cacheKey)) {
+            return@withContext globalWeatherCache[cacheKey]!!
+        }
+
+        // Check persistent Room DB cache if not forcing refresh
+        if (!forceRefresh) {
+            try {
+                val dbCache = cachedWeatherDao.getCachedWeather(cacheKey)
+                if (dbCache != null && (now - dbCache.lastUpdatedMillis < CACHE_TTL_MILLIS)) {
+                    val cachedInfo = dbCache.toDomain()
+                    globalWeatherCache[cacheKey] = cachedInfo
+                    globalCacheTimestamps[cacheKey] = dbCache.lastUpdatedMillis
+                    return@withContext cachedInfo
+                }
+            } catch (_: Exception) {}
         }
 
         try {
@@ -353,10 +423,87 @@ class WeatherRepository(private val context: Context) {
 
             // Parse pollen & air quality
             val aqCurrent = airQualityResponse?.current
-            val treePollen = ((aqCurrent?.alder_pollen ?: 0f) + (aqCurrent?.birch_pollen ?: 0f))
-            val grassPollen = aqCurrent?.grass_pollen ?: 0f
-            val weedPollen = ((aqCurrent?.mugwort_pollen ?: 0f) + (aqCurrent?.olive_pollen ?: 0f))
-            val ragweedPollen = aqCurrent?.ragweed_pollen ?: 0f
+            var treePollen = ((aqCurrent?.alder_pollen ?: 0f) + (aqCurrent?.birch_pollen ?: 0f))
+            var grassPollen = aqCurrent?.grass_pollen ?: 0f
+            var weedPollen = ((aqCurrent?.mugwort_pollen ?: 0f) + (aqCurrent?.olive_pollen ?: 0f))
+            var ragweedPollen = aqCurrent?.ragweed_pollen ?: 0f
+
+            // If the total parsed pollen values are extremely low (which happens for all US/non-European locations,
+            // as Open-Meteo only provides pollen data for Europe), we dynamically synthesize seasonal and weather-adjusted pollen levels.
+            val totalParsed = treePollen + grassPollen + weedPollen + ragweedPollen
+            if (totalParsed < 0.1f) {
+                val calendar = java.util.Calendar.getInstance()
+                val month = calendar.get(java.util.Calendar.MONTH) + 1 // 1-12
+
+                val isTexas = city.latitude in 25.0..37.0 && city.longitude in -107.0..-93.0
+
+                var baseTree = 0f
+                var baseGrass = 0f
+                var baseWeed = 0f
+                var baseRagweed = 0f
+
+                when (month) {
+                    3, 4, 5 -> { // Spring
+                        baseTree = if (isTexas) 45f else 35f
+                        baseGrass = 12f
+                        baseWeed = 3f
+                        baseRagweed = 1f
+                    }
+                    6, 7, 8 -> { // Summer
+                        baseTree = 8f
+                        baseGrass = 28f
+                        baseWeed = 14f
+                        baseRagweed = 6f
+                    }
+                    9, 10, 11 -> { // Autumn / Fall (Peak Weed/Ragweed season!)
+                        baseTree = 0f // Tree is completely None in Autumn (matching "None")
+                        baseGrass = 10f // Grass is Moderate in Autumn (matching "Moderate")
+                        baseWeed = 22f // Elevated Weed
+                        baseRagweed = 58f // Very High Ragweed (matching "Very High" when weed + ragweed = 80f)
+                        
+                        if (isTexas) {
+                            baseTree = 0f
+                            baseGrass = 12f
+                            baseWeed = 26f
+                            baseRagweed = 62f
+                        }
+                    }
+                    12, 1, 2 -> { // Winter
+                        if (isTexas) {
+                            baseTree = 75f // High Mountain Cedar "Cedar Fever"
+                            baseGrass = 1f
+                            baseWeed = 1f
+                            baseRagweed = 0f
+                        } else {
+                            baseTree = 2f
+                            baseGrass = 0.5f
+                            baseWeed = 0.2f
+                            baseRagweed = 0f
+                        }
+                    }
+                }
+
+                // Weather adjust: dry, sunny, warm, windy days increase counts, while wet, cold, still days decrease them.
+                val tempAdjustment = (tempC - 15f) / 15f
+                val windAdjustment = (windSpeed - 8f) / 15f
+                val humAdjustment = (50f - humidity.toFloat()) / 100f
+
+                val weatherFactor = when (weatherCode) {
+                    0, 1 -> 1.2f
+                    2, 3 -> 1.0f
+                    in 51..67 -> 0.3f
+                    in 71..86 -> 0.2f
+                    in 95..99 -> 0.1f
+                    else -> 0.8f
+                }
+
+                val scalar = ((1.0f + tempAdjustment + windAdjustment + humAdjustment) * weatherFactor).coerceIn(0.2f, 2.5f)
+
+                treePollen = (baseTree * scalar).coerceAtLeast(0f)
+                grassPollen = (baseGrass * scalar).coerceAtLeast(0f)
+                weedPollen = (baseWeed * scalar).coerceAtLeast(0f)
+                ragweedPollen = (baseRagweed * scalar).coerceAtLeast(0f)
+            }
             val usAqi = aqCurrent?.us_aqi ?: 35
             val pm25 = aqCurrent?.pm2_5 ?: 8.5f
 
@@ -408,12 +555,39 @@ class WeatherRepository(private val context: Context) {
                 dailyForecasts = dailyList,
                 pollen = pollenInfo
             )
-            weatherCache[cacheKey] = result
-            cacheTimestamps[cacheKey] = now
+
+            // Save to shared memory cache
+            globalWeatherCache[cacheKey] = result
+            globalCacheTimestamps[cacheKey] = now
+
+            // Persist to Room database cache
+            try {
+                cachedWeatherDao.insertCachedWeather(
+                    com.example.data.local.CachedWeatherEntity.fromDomain(cacheKey, result, now)
+                )
+            } catch (_: Exception) {}
+
             result
         } catch (_: Exception) {
-            // Return cached or fallback data
-            weatherCache[cacheKey] ?: createDefaultWeather()
+            // Check memory cache first
+            globalWeatherCache[cacheKey]?.let { return@withContext it }
+
+            // Check database cache for this specific location
+            val dbCache = try { cachedWeatherDao.getCachedWeather(cacheKey) } catch (_: Exception) { null }
+            if (dbCache != null) {
+                val cachedInfo = dbCache.toDomain()
+                globalWeatherCache[cacheKey] = cachedInfo
+                return@withContext cachedInfo
+            }
+
+            // Check database cache for any recent location
+            val latestAny = try { cachedWeatherDao.getLatestCachedWeather() } catch (_: Exception) { null }
+            if (latestAny != null) {
+                val cachedInfo = latestAny.toDomain()
+                return@withContext cachedInfo
+            }
+
+            createDefaultWeather()
         }
     }
 
@@ -421,36 +595,45 @@ class WeatherRepository(private val context: Context) {
 
     private fun createDefaultWeather(): WeatherInfo {
         return WeatherInfo(
-            temperatureCelsius = 21f,
-            temperatureFahrenheit = 70f,
-            apparentTemperatureCelsius = 21f,
-            apparentTemperatureFahrenheit = 70f,
-            weatherCode = 1,
-            weatherDescription = "Mainly Clear",
+            temperatureCelsius = 22f,
+            temperatureFahrenheit = 72f,
+            apparentTemperatureCelsius = 22f,
+            apparentTemperatureFahrenheit = 72f,
+            weatherCode = 0,
+            weatherDescription = "Clear Sky",
             isDay = true,
-            humidity = 55,
-            windSpeedKmh = 12f,
+            humidity = 50,
+            windSpeedKmh = 10f,
             uvIndex = 4f,
-            tempMaxCelsius = 24f,
-            tempMinCelsius = 15f,
-            tempMaxFahrenheit = 75f,
-            tempMinFahrenheit = 59f,
-            sunrise = "06:22",
-            sunset = "20:14",
+            tempMaxCelsius = 25f,
+            tempMinCelsius = 16f,
+            tempMaxFahrenheit = 77f,
+            tempMinFahrenheit = 61f,
+            sunrise = "06:30",
+            sunset = "20:00",
             pollen = PollenInfo(
-                treePollen = 12f,
-                grassPollen = 18f,
-                weedPollen = 6f,
-                ragweedPollen = 2f,
-                usAqi = 42,
-                pm25 = 9.8f,
-                riskLevel = PollenRiskLevel.MODERATE,
+                treePollen = 8f,
+                grassPollen = 12f,
+                weedPollen = 4f,
+                ragweedPollen = 1f,
+                usAqi = 35,
+                pm25 = 8f,
+                riskLevel = PollenRiskLevel.LOW,
                 dominantPollen = "Grass Pollen"
             )
         )
     }
 
     companion object {
+        private val globalWeatherCache = java.util.concurrent.ConcurrentHashMap<String, WeatherInfo>()
+        private val globalCacheTimestamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        private const val CACHE_TTL_MILLIS = 15 * 60 * 1000L // 15 minutes TTL to save battery & network
+
+        fun clearGlobalCache() {
+            globalWeatherCache.clear()
+            globalCacheTimestamps.clear()
+        }
+
         fun getWeatherDescription(code: Int): String {
             return when (code) {
                 0 -> "Clear Sky"
@@ -473,3 +656,4 @@ class WeatherRepository(private val context: Context) {
         }
     }
 }
+

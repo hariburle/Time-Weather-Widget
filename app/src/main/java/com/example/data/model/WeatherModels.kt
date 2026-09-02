@@ -245,20 +245,33 @@ enum class AllergyLocationScope(
     val label: String,
     val subtitle: String
 ) {
-    BOTH("Both Home (Dallas) & Current Visiting Location", "Checks wherever you are + your pinned home"),
-    CURRENT_ONLY("Current / Visiting Location Only", "Alerts based purely on your current GPS location"),
+    BOTH("Both Home & Current Location", "Checks wherever you are + your pinned home"),
+    CURRENT_ONLY("Current Location", "Alerts based purely on your current GPS location"),
     HOME_ONLY("Pinned Home Location Only", "Alerts only for your pinned home city")
 }
 
 data class AllergyAlertPreferences(
-    val enabled: Boolean = true,
+    val enabled: Boolean = true, // Master / morning pollen alert toggle
+    val pollenAlertEnabled: Boolean = true,
+    val pollenAlertHour: Int = 7,
+    val pollenAlertMinute: Int = 0,
+    val medicationReminderEnabled: Boolean = true,
+    val medicationHour: Int = 8,
+    val medicationMinute: Int = 0,
+    val medicationTiming: String = "MORNING", // "MORNING", "EVENING"
+    val morningMedicationHour: Int = 8,
+    val morningMedicationMinute: Int = 0,
+    val eveningMedicationHour: Int = 20,
+    val eveningMedicationMinute: Int = 0,
     val sensitivity: AllergySensitivity = AllergySensitivity.HIGH,
     val locationScope: AllergyLocationScope = AllergyLocationScope.BOTH,
-    val alertHour: Int = 7,
-    val alertMinute: Int = 30,
-    val notifyAntihistamine: Boolean = true,
     val customMedicationNote: String = "Antihistamine (Zyrtec / Claritin / Allegra)",
+    val notifyAntihistamine: Boolean = true,
+    val alertHour: Int = 7,
+    val alertMinute: Int = 0,
     val lastNotifiedDate: String = "",
+    val lastPollenNotifiedDate: String = "",
+    val lastMedicationNotifiedDate: String = "",
     val medicationTakenToday: Boolean = false
 )
 

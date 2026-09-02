@@ -78,10 +78,32 @@ interface AllergyAlertDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAllergyConfig(config: AllergyAlertEntity)
 
-    @Query("UPDATE allergy_alert_config SET lastNotifiedDate = :date, lastNotifiedLocation = :location WHERE id = 1")
+    @Query("UPDATE allergy_alert_config SET lastNotifiedDate = :date, lastPollenNotifiedDate = :date, lastNotifiedLocation = :location WHERE id = 1")
     suspend fun updateLastNotified(date: String, location: String)
+
+    @Query("UPDATE allergy_alert_config SET lastPollenNotifiedDate = :date, lastNotifiedDate = :date, lastNotifiedLocation = :location WHERE id = 1")
+    suspend fun updateLastPollenNotified(date: String, location: String)
+
+    @Query("UPDATE allergy_alert_config SET lastMedicationNotifiedDate = :date WHERE id = 1")
+    suspend fun updateLastMedicationNotified(date: String)
 
     @Query("UPDATE allergy_alert_config SET medicationTakenDate = :date WHERE id = 1")
     suspend fun updateMedicationTakenDate(date: String)
 }
+
+@Dao
+interface CachedWeatherDao {
+    @Query("SELECT * FROM cached_weather WHERE locationKey = :key LIMIT 1")
+    suspend fun getCachedWeather(key: String): CachedWeatherEntity?
+
+    @Query("SELECT * FROM cached_weather ORDER BY lastUpdatedMillis DESC LIMIT 1")
+    suspend fun getLatestCachedWeather(): CachedWeatherEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCachedWeather(cachedWeather: CachedWeatherEntity)
+
+    @Query("SELECT * FROM cached_weather")
+    suspend fun getAllCachedWeather(): List<CachedWeatherEntity>
+}
+
 

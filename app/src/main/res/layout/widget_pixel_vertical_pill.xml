@@ -31,7 +31,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="1dp"
-        android:text="84°"
+        android:text="--°"
         android:textColor="#FFFFFF"
         android:textSize="22sp"
         android:singleLine="true" />
@@ -53,7 +53,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="1dp"
-        android:text="Frisco 📍"
+        android:text="Local 📍"
         android:textColor="#80FFFFFF"
         android:textSize="10sp"
         android:singleLine="true"

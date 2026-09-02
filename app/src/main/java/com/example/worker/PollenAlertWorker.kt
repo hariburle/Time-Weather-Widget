@@ -29,7 +29,7 @@ class PollenAlertWorker(
         val allergyConfigEntity = database.allergyDao().getAllergyConfigDirect()
         val allergyConfig = allergyConfigEntity?.toDomain() ?: return Result.success()
 
-        if (!allergyConfig.enabled) {
+        if (!allergyConfig.pollenAlertEnabled && !allergyConfig.enabled) {
             return Result.success()
         }
 
@@ -72,15 +72,16 @@ class PollenAlertWorker(
                 val shouldNotify = isRiskElevated(pollen.riskLevel, threshold) ||
                         isDallasSeasonalPeak(city, pollen)
 
-                if (shouldNotify && allergyConfigEntity.lastNotifiedDate != todayDate) {
-                    PollenNotificationManager.showPollenAlertNotification(
+                val lastNotified = allergyConfigEntity.lastPollenNotifiedDate.ifEmpty { allergyConfigEntity.lastNotifiedDate }
+                if (shouldNotify && lastNotified != todayDate) {
+                    PollenNotificationManager.showMorningPollenNotification(
                         context = context,
                         city = city,
                         pollen = pollen,
                         customMedication = allergyConfig.customMedicationNote
                     )
 
-                    database.allergyDao().updateLastNotified(todayDate, city.name)
+                    database.allergyDao().updateLastPollenNotified(todayDate, city.name)
                 }
             } catch (_: Exception) {
                 // Ignore network errors in background loop
@@ -105,7 +106,7 @@ class PollenAlertWorker(
     companion object {
         const val WORK_NAME = "daily_pollen_alert_worker"
 
-        fun scheduleDailyCheck(context: Context, hour: Int = 7, minute: Int = 30) {
+        fun scheduleDailyCheck(context: Context, hour: Int = 7, minute: Int = 0) {
             val now = LocalDateTime.now()
             var targetTime = now.with(LocalTime.of(hour, minute, 0))
             if (now.isAfter(targetTime)) {

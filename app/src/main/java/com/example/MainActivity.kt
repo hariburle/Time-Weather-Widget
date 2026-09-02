@@ -38,8 +38,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Create notification channel
-        PollenNotificationManager.createNotificationChannel(this)
+        // Create notification channels
+        PollenNotificationManager.createNotificationChannels(this)
+
+        // Schedule periodic background widget sync
+        com.example.worker.WeatherWidgetWorker.schedulePeriodicSync(this)
 
         // Request POST_NOTIFICATIONS on Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
