@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.HorizontalDivider
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BorderStyle
@@ -88,6 +90,7 @@ fun MinimalistWidgetCard(
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
     onTapPollen: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (cities.isEmpty()) return
@@ -160,35 +163,35 @@ fun MinimalistWidgetCard(
     val gradientBrush: Brush? = when (widgetConfig.wallpaperPreset) {
         0 -> Brush.verticalGradient(
             listOf(
-                Color(0xFF4A1D24).copy(alpha = opacityFraction),
-                Color(0xFF1F121C).copy(alpha = opacityFraction)
+                Color(0xFF4A1D24).copy(alpha = opacityFraction * 0.8f),
+                Color(0xFF1F121C).copy(alpha = opacityFraction * 0.8f)
             )
         )
         1 -> Brush.verticalGradient(
             listOf(
-                Color(0xFF2E1065).copy(alpha = opacityFraction),
-                Color(0xFF0F172A).copy(alpha = opacityFraction)
+                Color(0xFF2E1065).copy(alpha = opacityFraction * 0.8f),
+                Color(0xFF0F172A).copy(alpha = opacityFraction * 0.8f)
             )
         )
         4 -> Brush.verticalGradient(
             listOf(
-                Color(0xFF064E3B).copy(alpha = opacityFraction),
-                Color(0xFF06231C).copy(alpha = opacityFraction)
+                Color(0xFF064E3B).copy(alpha = opacityFraction * 0.8f),
+                Color(0xFF06231C).copy(alpha = opacityFraction * 0.8f)
             )
         )
         5 -> Brush.verticalGradient(
             listOf(
-                Color(0xFF0C4A6E).copy(alpha = opacityFraction),
-                Color(0xFF082F49).copy(alpha = opacityFraction)
+                Color(0xFF0C4A6E).copy(alpha = opacityFraction * 0.8f),
+                Color(0xFF082F49).copy(alpha = opacityFraction * 0.8f)
             )
         )
         else -> null
     }
 
     val solidBgColor = when (widgetConfig.wallpaperPreset) {
-        3 -> Color(0xFFF8FAFC).copy(alpha = opacityFraction)
-        2 -> Color.Black.copy(alpha = opacityFraction)
-        else -> Color(0xFF0F172A).copy(alpha = opacityFraction)
+        3 -> Color(0xFFF8FAFC).copy(alpha = opacityFraction * 0.9f)
+        2 -> Color.Black.copy(alpha = opacityFraction * 0.9f)
+        else -> Color(0xFF0F172A).copy(alpha = opacityFraction * 0.8f)
     }
 
     val tempWeight = when (widgetConfig.tempFontWeight) {
@@ -236,7 +239,13 @@ fun MinimalistWidgetCard(
                 if (borderAlpha > 0f) borderStrokeColor.copy(alpha = borderAlpha) else Color.Transparent,
                 cornerShape
             )
-            .padding(16.dp)
+            .padding(
+                if (widgetConfig.layoutFormat == WidgetLayoutFormat.INLINE_STRIP) {
+                    androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                } else {
+                    androidx.compose.foundation.layout.PaddingValues(16.dp)
+                }
+            )
             .testTag("minimalist_widget_card")
     ) {
         when (widgetConfig.layoutFormat) {
@@ -275,6 +284,7 @@ fun MinimalistWidgetCard(
                     primaryTextColor = primaryTextColor,
                     secondaryTextColor = secondaryTextColor,
                     mutedTextColor = mutedTextColor,
+                    dividerColor = dividerColor,
                     isLightMode = isLightMode,
                     clockFontFamily = clockFontFamily,
                     clockFontWeight = clockFontWeight,
@@ -282,6 +292,9 @@ fun MinimalistWidgetCard(
                     onToggleUnit = onToggleUnit,
                     onOpenDetails = onOpenDetails,
                     onTapClock = onTapClock,
+                    onTapDate = onTapDate,
+                    onTapPollen = onTapPollen,
+                    onOpenSettings = onOpenSettings,
                     onRefresh = onRefresh,
                     isRefreshing = isRefreshing
                 )
@@ -761,7 +774,7 @@ private fun HeroWidgetLayout(
     }
 }
 
-// 2. INLINE STRIP LAYOUT ("At a Glance Pill")
+// 2. INLINE STRIP LAYOUT ("At a Glance Strip" - Mirrors widget_pixel_horizontal_bar)
 @Composable
 private fun InlineStripWidgetLayout(
     primaryCity: TimezoneCity,
@@ -771,6 +784,7 @@ private fun InlineStripWidgetLayout(
     primaryTextColor: Color,
     secondaryTextColor: Color,
     mutedTextColor: Color,
+    dividerColor: Color,
     isLightMode: Boolean,
     clockFontFamily: FontFamily,
     clockFontWeight: FontWeight,
@@ -778,88 +792,234 @@ private fun InlineStripWidgetLayout(
     onToggleUnit: () -> Unit,
     onOpenDetails: () -> Unit,
     onTapClock: () -> Unit,
+    onTapDate: () -> Unit,
+    onTapPollen: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onRefresh: () -> Unit,
     isRefreshing: Boolean
 ) {
+    val infiniteTransition = rememberInfiniteTransition(label = "refresh_strip_infinite")
+    val rotationAnim by if (isRefreshing) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "refresh_strip_spin"
+        )
+    } else {
+        androidx.compose.runtime.rememberUpdatedState(0f)
+    }
+
+    val pollenRiskColor = Color(primaryWeather.pollen.riskLevel.colorHex)
+
+    val primaryCityNameWithPin = if (primaryCity.isCurrentLocation) "${primaryCity.name} 📍"
+    else if (primaryCity.isHomeLocation) "${primaryCity.name} 🏠"
+    else primaryCity.name
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpenDetails() },
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Time & Date Block
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable { onTapClock() }
+        // Left: Time & Date Block
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onTapClock() }
+                .padding(2.dp),
+            verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = timeResult.timeString,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 24.sp,
-                    fontWeight = clockFontWeight,
-                    color = primaryTextColor,
-                    fontFamily = clockFontFamily
-                )
-            )
-            if (timeResult.amPmString.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = " ${timeResult.amPmString}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = secondaryTextColor,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    modifier = Modifier.padding(start = 2.dp)
+                    text = timeResult.timeString,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 18.sp,
+                        fontWeight = clockFontWeight,
+                        color = primaryTextColor,
+                        fontFamily = clockFontFamily
+                    )
                 )
+                if (timeResult.amPmString.isNotEmpty()) {
+                    Text(
+                        text = " ${timeResult.amPmString}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = secondaryTextColor,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        modifier = Modifier.padding(bottom = 2.dp, start = 2.dp)
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(secondaryTextColor.copy(alpha = 0.5f))
-            )
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = primaryCity.name,
-                style = MaterialTheme.typography.bodyMedium.copy(
+                text = timeResult.dateString,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.sp,
                     color = secondaryTextColor,
-                    fontWeight = FontWeight.Medium
-                )
+                    fontWeight = FontWeight.Normal
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable { onTapDate() }
             )
         }
 
-        // Weather & Temperature Pill
+        // Center Spacer / Vertical Divider
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .width(1.dp)
+                .height(24.dp)
+                .background(dividerColor)
+        )
+
+        // Center Details: City & Condition (Row 1) + Pollen Status (Row 2)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 2.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            // Row 1: City & Weather Condition
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenDetails() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = primaryCityNameWithPin,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = primaryTextColor
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Icon(
+                    imageVector = TimeWeatherUtils.getWeatherIcon(primaryWeather.weatherCode, timeResult.isDaytime),
+                    contentDescription = null,
+                    tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = primaryWeather.weatherDescription,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 11.sp,
+                        color = secondaryTextColor
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // Row 2: Prominent Pollen Badge (Always Visible, Clickable to open Pollen Radar)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onTapPollen() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "🌿 Pollen: ${primaryWeather.pollen.riskLevel.label}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (isLightMode && primaryWeather.pollen.riskLevel.label.contains("Low", ignoreCase = true)) Color(0xFF047857) else pollenRiskColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (widgetConfig.showSunCountdown) {
+                    val sunText = TimeWeatherUtils.calculateSunCountdown(
+                        primaryWeather.sunrise,
+                        primaryWeather.sunset,
+                        timeResult.localHour,
+                        timeResult.localMinute
+                    )
+                    Text(
+                        text = " · 🌅 $sunText",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = secondaryTextColor,
+                            fontSize = 10.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // Right: Temperature Pill & Action Buttons
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = if (isLightMode) 0.4f else 0.1f))
-                .clickable { onToggleUnit() }
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+            horizontalArrangement = Arrangement.End
         ) {
-            Icon(
-                imageVector = TimeWeatherUtils.getWeatherIcon(primaryWeather.weatherCode, timeResult.isDaytime),
-                contentDescription = null,
-                tint = if (timeResult.isDaytime) Color(0xFFFBBF24) else Color(0xFF38BDF8),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
+            // Temperature
             Text(
                 text = TimeWeatherUtils.formatTemperature(
                     tempC = primaryWeather.temperatureCelsius,
                     tempF = primaryWeather.temperatureFahrenheit,
                     unit = widgetConfig.temperatureUnit
                 ),
-                style = MaterialTheme.typography.titleMedium.copy(
+                style = MaterialTheme.typography.titleLarge.copy(
                     color = primaryTextColor,
                     fontWeight = tempWeight,
-                    fontSize = 15.sp
+                    fontSize = 20.sp
                 ),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onToggleUnit() }
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             )
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            // Settings Button
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .clickable { onOpenSettings() }
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Settings,
+                    contentDescription = "Configure widget",
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(2.dp))
+
+            // Refresh Button
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .clickable { onRefresh() }
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Refresh weather",
+                    tint = if (isRefreshing) Color(0xFF0284C7) else secondaryTextColor,
+                    modifier = Modifier
+                        .size(15.dp)
+                        .graphicsLayer(rotationZ = rotationAnim)
+                )
+            }
         }
     }
 }

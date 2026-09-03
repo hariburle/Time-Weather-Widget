@@ -49,6 +49,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,17 @@ fun WidgetCustomizerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(is1x1Widget, config.temperatureUnit) {
+        if (is1x1Widget && config.temperatureUnit == TemperatureUnit.BOTH) {
+            onConfigChanged(config.copy(temperatureUnit = TemperatureUnit.CELSIUS))
+        }
+    }
+
+    // Android System Back Button (Hardware / Gesture)
+    androidx.activity.compose.BackHandler(enabled = true) {
+        onDismiss()
+    }
     
     val activeConfigsMap = remember(allWidgetConfigs) { allWidgetConfigs.associateBy { it.configId } }
 
@@ -407,7 +419,13 @@ fun WidgetCustomizerSheet(
                                         if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.08f),
                                         RoundedCornerShape(14.dp)
                                     )
-                                    .clickable { onConfigChanged(config.copy(layoutFormat = format)) }
+                                    .clickable {
+                                        var newConfig = config.copy(layoutFormat = format)
+                                        if (format != WidgetLayoutFormat.EXPANDED_HERO && newConfig.temperatureUnit == TemperatureUnit.BOTH) {
+                                            newConfig = newConfig.copy(temperatureUnit = TemperatureUnit.CELSIUS)
+                                        }
+                                        onConfigChanged(newConfig)
+                                    }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -736,11 +754,25 @@ fun WidgetCustomizerSheet(
                     onClick = { onConfigChanged(config.copy(temperatureUnit = TemperatureUnit.FAHRENHEIT)) },
                     modifier = Modifier.weight(1f)
                 )
+                val isDualEnabled = config.layoutFormat == WidgetLayoutFormat.EXPANDED_HERO && !is1x1Widget
                 UnitOptionChip(
                     title = "Dual (°C = °F)",
                     isSelected = config.temperatureUnit == TemperatureUnit.BOTH,
                     onClick = { onConfigChanged(config.copy(temperatureUnit = TemperatureUnit.BOTH)) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = isDualEnabled
+                )
+            }
+
+            if (config.layoutFormat != WidgetLayoutFormat.EXPANDED_HERO || is1x1Widget) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (is1x1Widget) "Dual unit format is not supported on 1x1 size." else "Dual unit format is only supported on Hero Card layout.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = Color.White.copy(alpha = 0.4f),
+                        fontSize = 11.sp
+                    ),
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
 
@@ -923,25 +955,36 @@ private fun UnitOptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fontFamily: FontFamily? = null,
-    fontWeight: FontWeight? = null
+    fontWeight: FontWeight? = null,
+    enabled: Boolean = true
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.2f) else Color(0xFF1E293B))
+            .background(
+                if (isSelected) Color(0xFF38BDF8).copy(alpha = 0.2f)
+                else if (!enabled) Color(0xFF1E293B).copy(alpha = 0.5f)
+                else Color(0xFF1E293B)
+            )
             .border(
                 1.dp,
-                if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.1f),
+                if (isSelected) Color(0xFF38BDF8)
+                else if (!enabled) Color.White.copy(alpha = 0.03f)
+                else Color.White.copy(alpha = 0.1f),
                 RoundedCornerShape(12.dp)
             )
-            .clickable { onClick() }
+            .then(
+                if (enabled) Modifier.clickable { onClick() } else Modifier
+            )
             .padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.8f),
+                color = if (isSelected) Color(0xFF38BDF8)
+                        else if (!enabled) Color.White.copy(alpha = 0.3f)
+                        else Color.White.copy(alpha = 0.8f),
                 fontWeight = fontWeight ?: (if (isSelected) FontWeight.Bold else FontWeight.Normal),
                 fontFamily = fontFamily
             ),

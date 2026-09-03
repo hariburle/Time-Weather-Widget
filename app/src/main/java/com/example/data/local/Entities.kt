@@ -76,7 +76,7 @@ data class WidgetConfigEntity(
     val showSunCountdown: Boolean = true,
     val showAqiPill: Boolean = true,
     val showPrecipSummary: Boolean = true,
-    val cornerRadiusDp: Int = 28,
+    val cornerRadiusDp: Int = 24,
     val fontStyleName: String = "Pixel Modern",
     val wallpaperPreset: Int = 0,
     val widgetNickname: String = "",

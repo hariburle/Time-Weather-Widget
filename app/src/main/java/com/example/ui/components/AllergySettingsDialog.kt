@@ -80,36 +80,33 @@ fun AllergySettingsDialog(
 
     var medicationEnabled by remember(preferences) { mutableStateOf(preferences.medicationReminderEnabled || preferences.notifyAntihistamine) }
     var medicationTiming by remember(preferences) { mutableStateOf(preferences.medicationTiming) }
-    var morningMedHour by remember(preferences) {
+    var medHour by remember(preferences) {
         mutableStateOf(
-            if (preferences.morningMedicationHour > 0) preferences.morningMedicationHour
-            else if (preferences.medicationTiming == "MORNING") preferences.medicationHour
-            else 8
+            if (preferences.medicationTiming == "MORNING") {
+                if (preferences.morningMedicationHour > 0) preferences.morningMedicationHour else preferences.medicationHour
+            } else {
+                if (preferences.eveningMedicationHour > 0) preferences.eveningMedicationHour else preferences.medicationHour
+            }
         )
     }
-    var morningMedMinute by remember(preferences) {
+    var medMinute by remember(preferences) {
         mutableStateOf(
-            if (preferences.medicationTiming == "MORNING") preferences.medicationMinute
-            else preferences.morningMedicationMinute
-        )
-    }
-    var eveningMedHour by remember(preferences) {
-        mutableStateOf(
-            if (preferences.eveningMedicationHour > 0) preferences.eveningMedicationHour
-            else if (preferences.medicationTiming == "EVENING") preferences.medicationHour
-            else 20
-        )
-    }
-    var eveningMedMinute by remember(preferences) {
-        mutableStateOf(
-            if (preferences.medicationTiming == "EVENING") preferences.medicationMinute
-            else preferences.eveningMedicationMinute
+            if (preferences.medicationTiming == "MORNING") {
+                if (preferences.morningMedicationHour > 0) preferences.morningMedicationMinute else preferences.medicationMinute
+            } else {
+                if (preferences.eveningMedicationHour > 0) preferences.eveningMedicationMinute else preferences.medicationMinute
+            }
         )
     }
     var customMedicationNote by remember(preferences) { mutableStateOf(preferences.customMedicationNote) }
 
     var testPollenSent by remember { mutableStateOf(false) }
     var testMedSent by remember { mutableStateOf(false) }
+
+    // Android System Back Button (Hardware / Gesture)
+    androidx.activity.compose.BackHandler(enabled = true) {
+        onDismiss()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -558,6 +555,17 @@ fun AllergySettingsDialog(
                                     .background(if (isSelected) Color(0xFF38BDF8) else Color.Transparent)
                                     .clickable {
                                         medicationTiming = timing
+                                        if (timing == "MORNING") {
+                                            if (medHour < 6 || medHour > 12) {
+                                                medHour = 8
+                                                medMinute = 0
+                                            }
+                                        } else {
+                                            if (medHour < 17 || medHour > 22) {
+                                                medHour = 20
+                                                medMinute = 0
+                                            }
+                                        }
                                     }
                                     .testTag("medication_schedule_${timing.lowercase()}"),
                                 contentAlignment = Alignment.Center
@@ -611,23 +619,14 @@ fun AllergySettingsDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         medTimes.forEach { (timePair, label) ->
-                            val isSelected = if (medicationTiming == "MORNING") {
-                                morningMedHour == timePair.first && morningMedMinute == timePair.second
-                            } else {
-                                eveningMedHour == timePair.first && eveningMedMinute == timePair.second
-                            }
+                            val isSelected = (medHour == timePair.first && medMinute == timePair.second)
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (isSelected) Color(0xFF38BDF8) else Color(0xFF334155))
                                     .clickable {
-                                        if (medicationTiming == "MORNING") {
-                                            morningMedHour = timePair.first
-                                            morningMedMinute = timePair.second
-                                        } else {
-                                            eveningMedHour = timePair.first
-                                            eveningMedMinute = timePair.second
-                                        }
+                                        medHour = timePair.first
+                                        medMinute = timePair.second
                                     }
                                     .padding(horizontal = 12.dp, vertical = 7.dp)
                             ) {
@@ -719,9 +718,6 @@ fun AllergySettingsDialog(
             // Save Button
             Button(
                 onClick = {
-                    val activeMedHour = if (medicationTiming == "MORNING") morningMedHour else eveningMedHour
-                    val activeMedMinute = if (medicationTiming == "MORNING") morningMedMinute else eveningMedMinute
-
                     onSavePreferences(
                         AllergyAlertPreferences(
                             enabled = pollenEnabled,
@@ -729,13 +725,13 @@ fun AllergySettingsDialog(
                             pollenAlertHour = pollenHour,
                             pollenAlertMinute = pollenMinute,
                             medicationReminderEnabled = medicationEnabled,
-                            medicationHour = activeMedHour,
-                            medicationMinute = activeMedMinute,
+                            medicationHour = medHour,
+                            medicationMinute = medMinute,
                             medicationTiming = medicationTiming,
-                            morningMedicationHour = morningMedHour,
-                            morningMedicationMinute = morningMedMinute,
-                            eveningMedicationHour = eveningMedHour,
-                            eveningMedicationMinute = eveningMedMinute,
+                            morningMedicationHour = if (medicationTiming == "MORNING") medHour else 0,
+                            morningMedicationMinute = if (medicationTiming == "MORNING") medMinute else 0,
+                            eveningMedicationHour = if (medicationTiming == "EVENING") medHour else 0,
+                            eveningMedicationMinute = if (medicationTiming == "EVENING") medMinute else 0,
                             sensitivity = sensitivity,
                             locationScope = locationScope,
                             notifyAntihistamine = medicationEnabled,

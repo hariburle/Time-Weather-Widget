@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4x1 / 3x1 Horizontal Glance Bar Layout (Anti-Clipping) -->
+<!-- 4x1 / 3x1 Horizontal At a Glance Bar Layout (Anti-Clipping, Pollen-Enabled) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <ImageView
         android:id="@+id/widget_background_image"
@@ -19,113 +21,146 @@
         android:gravity="center_vertical"
         android:paddingStart="12dp"
         android:paddingEnd="10dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-    <!-- Left: Time & Date -->
-    <LinearLayout
-        android:id="@+id/widget_bar_time_container"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="center_vertical">
-
-        <TextClock
-            android:id="@+id/widget_bar_time_clock"
+        <!-- Left: Time & Date (includeFontPadding false prevents trimming at top) -->
+        <LinearLayout
+            android:id="@+id/widget_bar_time_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:format12Hour="h:mm a"
-            android:format24Hour="HH:mm"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:fontFamily="sans-serif-light"
-            android:singleLine="true" />
+            android:orientation="vertical"
+            android:gravity="center_vertical">
 
-        <TextClock
-            android:id="@+id/widget_bar_date_clock"
+            <TextClock
+                android:id="@+id/widget_bar_time_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="h:mm a"
+                android:format24Hour="HH:mm"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:singleLine="true" />
+
+            <TextClock
+                android:id="@+id/widget_bar_date_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:format12Hour="EEE, MMM d"
+                android:format24Hour="EEE, MMM d"
+                android:textColor="#B0FFFFFF"
+                android:textSize="11sp"
+                android:includeFontPadding="false"
+                android:singleLine="true" />
+        </LinearLayout>
+
+        <!-- Center Spacer / Divider -->
+        <FrameLayout
+            android:id="@+id/widget_bar_v_divider"
+            android:layout_width="1dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:background="#25FFFFFF" />
+
+        <!-- Center/Right Details Container: City & Condition (Row 1) + Pollen Info (Row 2) -->
+        <LinearLayout
+            android:id="@+id/widget_bar_center_container"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_vertical">
+
+            <!-- Row 1: City & Weather Condition -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_bar_city"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Local 📍"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/widget_bar_condition"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="☀️ Clear Sky"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- Row 2: Pollen Status Badge -->
+            <TextView
+                android:id="@+id/widget_bar_pollen"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="🌿 Pollen: Moderate"
+                android:textColor="#34D399"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <!-- Right: Temperature & Actions -->
+        <LinearLayout
+            android:id="@+id/widget_bar_right_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:format12Hour="EEE, MMM d"
-            android:format24Hour="EEE, MMM d"
-            android:textColor="#B0FFFFFF"
-            android:textSize="11sp"
-            android:singleLine="true" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical|end"
+            android:layout_marginStart="6dp">
+
+            <TextView
+                android:id="@+id/widget_bar_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false"
+                android:singleLine="true" />
+
+            <ImageView
+                android:id="@+id/widget_bar_settings_btn"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:padding="1dp"
+                android:src="@drawable/ic_widget_settings"
+                android:contentDescription="Configure this widget" />
+
+            <ImageView
+                android:id="@+id/widget_bar_refresh_btn"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="4dp"
+                android:padding="1dp"
+                android:src="@drawable/ic_widget_refresh"
+                android:contentDescription="Refresh weather" />
+        </LinearLayout>
     </LinearLayout>
-
-    <!-- Center Spacer / Divider -->
-    <FrameLayout
-        android:id="@+id/widget_bar_v_divider"
-        android:layout_width="1dp"
-        android:layout_height="22dp"
-        android:layout_marginStart="6dp"
-        android:layout_marginEnd="6dp"
-        android:background="#25FFFFFF" />
-
-    <!-- Center/Right Details Container -->
-    <LinearLayout
-        android:id="@+id/widget_bar_center_container"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/widget_bar_city"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Local 📍"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:singleLine="true"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/widget_bar_condition"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Syncing..."
-            android:textColor="#90FFFFFF"
-            android:textSize="10sp"
-            android:singleLine="true"
-            android:ellipsize="end" />
-    </LinearLayout>
-
-    <!-- Right: Big Temperature & Refresh -->
-    <LinearLayout
-        android:id="@+id/widget_bar_right_container"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical|end"
-        android:layout_marginStart="4dp">
-
-        <TextView
-            android:id="@+id/widget_bar_temp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="--°"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp"
-            android:singleLine="true" />
-
-        <ImageView
-            android:id="@+id/widget_bar_settings_btn"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="4dp"
-            android:padding="1dp"
-            android:src="@drawable/ic_widget_settings"
-            android:contentDescription="Configure this widget" />
-
-        <ImageView
-            android:id="@+id/widget_bar_refresh_btn"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="4dp"
-            android:padding="1dp"
-            android:src="@drawable/ic_widget_refresh"
-            android:contentDescription="Refresh weather" />
-    </LinearLayout>
-</LinearLayout>
 </FrameLayout>

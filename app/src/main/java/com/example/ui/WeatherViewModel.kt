@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.GeocodingResultDto
 import com.example.data.model.TemperatureUnit
+import com.example.data.model.WidgetLayoutFormat
 import com.example.data.model.TimezoneCity
 import com.example.data.model.WeatherInfo
 import com.example.data.model.WidgetCustomization
@@ -183,7 +184,13 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val current = widgetConfig.value.temperatureUnit
         val next = when (current) {
             TemperatureUnit.CELSIUS -> TemperatureUnit.FAHRENHEIT
-            TemperatureUnit.FAHRENHEIT -> TemperatureUnit.BOTH
+            TemperatureUnit.FAHRENHEIT -> {
+                if (widgetConfig.value.layoutFormat == WidgetLayoutFormat.EXPANDED_HERO) {
+                    TemperatureUnit.BOTH
+                } else {
+                    TemperatureUnit.CELSIUS
+                }
+            }
             TemperatureUnit.BOTH -> TemperatureUnit.CELSIUS
         }
         updateCustomization(widgetConfig.value.copy(temperatureUnit = next))

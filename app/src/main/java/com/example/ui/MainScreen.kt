@@ -123,6 +123,18 @@ fun MainScreen(
     var showAllergySettings by remember { mutableStateOf(false) }
     var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Pollen & Weather, 1 = Timezone Travel
 
+    // Android System Back Navigation Handlers (Hardware key / gesture)
+    // Ensures pressing Back closes bottom sheets/dialogs without having to reach for the UI close buttons
+    androidx.activity.compose.BackHandler(enabled = showCustomizerSheet) {
+        showCustomizerSheet = false
+    }
+    androidx.activity.compose.BackHandler(enabled = showAllergySettings) {
+        showAllergySettings = false
+    }
+    androidx.activity.compose.BackHandler(enabled = showSearchDialog) {
+        showSearchDialog = false
+    }
+
     val allergyPreferences by viewModel.allergyConfig.collectAsStateWithLifecycle()
     val allergySheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -177,7 +189,15 @@ fun MainScreen(
     androidx.compose.runtime.LaunchedEffect(initialSection, initialWidgetId, activeWidgetIds) {
         if (initialWidgetId != null && initialWidgetId > 0) {
             viewModel.selectWidgetConfig(initialWidgetId)
-            showCustomizerSheet = true
+            if (initialSection == "customizer") {
+                showCustomizerSheet = true
+            } else if (initialSection == "pollen") {
+                showCustomizerSheet = false
+                handlePollenTap()
+            } else {
+                showCustomizerSheet = false
+                selectedSectionTab = 0
+            }
         } else {
             if ((selectedConfigId == 1 || !activeWidgetIds.contains(selectedConfigId)) && activeWidgetIds.isNotEmpty()) {
                 viewModel.selectConfigId(activeWidgetIds.first())
@@ -185,7 +205,11 @@ fun MainScreen(
             if (initialSection == "customizer") {
                 showCustomizerSheet = true
             } else if (initialSection == "pollen") {
+                showCustomizerSheet = false
                 handlePollenTap()
+            } else {
+                showCustomizerSheet = false
+                selectedSectionTab = 0
             }
         }
     }
@@ -390,10 +414,14 @@ fun MainScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Sandbox Preview Container
+                    val previewHeight = when (widgetConfig.layoutFormat) {
+                        com.example.data.model.WidgetLayoutFormat.INLINE_STRIP -> 125.dp
+                        else -> 240.dp
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(230.dp)
+                            .height(previewHeight)
                             .clip(RoundedCornerShape(32.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp))
                     ) {
@@ -501,6 +529,7 @@ fun MainScreen(
                                         handleTapTarget(widgetConfig.tapPollenAction)
                                     }
                                 },
+                                onOpenSettings = { showCustomizerSheet = true },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

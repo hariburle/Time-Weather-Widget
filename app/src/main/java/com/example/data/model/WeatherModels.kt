@@ -28,7 +28,7 @@ enum class BorderStyle(val label: String) {
 
 enum class WidgetLayoutFormat(val label: String, val subtitle: String) {
     EXPANDED_HERO("Hero Card", "Full dual-timezone & weather"),
-    INLINE_STRIP("At a Glance Strip", "Ultra-clean single line pill"),
+    INLINE_STRIP("At a Glance Strip", "Horizontal bar with weather, pollen & time"),
     ANALOG_DIAL("Analog Clock & Dial", "Minimalist watch dial & temp"),
     FORECAST_3DAY("3-Day Forecast Bar", "Compact multi-day outlook"),
     MULTI_CITY("Multi-City List", "Weather for all locations of interest")
@@ -147,7 +147,7 @@ data class WidgetCustomization(
     val showSunCountdown: Boolean = true,
     val showAqiPill: Boolean = true,
     val showPrecipSummary: Boolean = true,
-    val cornerRadiusDp: Int = 28,
+    val cornerRadiusDp: Int = 24,
     val fontStyleName: String = "Pixel Modern",
     val wallpaperPreset: Int = 0, // 0 = Sunset, 1 = Neon, 2 = OLED, 3 = Frost, 4 = Aurora, 5 = Cyber
     val widgetNickname: String = "",
