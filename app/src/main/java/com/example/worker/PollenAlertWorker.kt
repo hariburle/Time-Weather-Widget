@@ -122,6 +122,7 @@ class PollenAlertWorker(
                 .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
                 .build()
 
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,

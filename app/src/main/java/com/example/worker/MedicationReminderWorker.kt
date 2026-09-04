@@ -46,6 +46,15 @@ class MedicationReminderWorker(
         if (primaryCity != null) {
             try {
                 val weather = repository.fetchWeatherAndPollen(primaryCity, forceRefresh = false)
+
+                // USER REQUIREMENT: Only remind when pollen risk is above (or equal to) the configured threshold
+                val threshold = allergyConfig.sensitivity.minRiskLevel
+                val pollenRisk = weather.pollen.riskLevel
+                if (pollenRisk.ordinal < threshold.ordinal) {
+                    // Pollen level is below configured threshold, so do not remind of medication!
+                    return Result.success()
+                }
+
                 val medicationName = allergyConfig.customMedicationNote.ifBlank { "Antihistamine" }
 
                 PollenNotificationManager.showMedicationReminderNotification(
@@ -84,6 +93,7 @@ class MedicationReminderWorker(
                 .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
                 .build()
 
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,

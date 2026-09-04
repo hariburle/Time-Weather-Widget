@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Medication
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,24 +82,11 @@ fun AllergySettingsDialog(
     var locationScope by remember(preferences) { mutableStateOf(preferences.locationScope) }
 
     var medicationEnabled by remember(preferences) { mutableStateOf(preferences.medicationReminderEnabled || preferences.notifyAntihistamine) }
-    var medicationTiming by remember(preferences) { mutableStateOf(preferences.medicationTiming) }
     var medHour by remember(preferences) {
-        mutableStateOf(
-            if (preferences.medicationTiming == "MORNING") {
-                if (preferences.morningMedicationHour > 0) preferences.morningMedicationHour else preferences.medicationHour
-            } else {
-                if (preferences.eveningMedicationHour > 0) preferences.eveningMedicationHour else preferences.medicationHour
-            }
-        )
+        mutableStateOf(if (preferences.medicationHour > 0 || preferences.medicationMinute > 0) preferences.medicationHour else 8)
     }
     var medMinute by remember(preferences) {
-        mutableStateOf(
-            if (preferences.medicationTiming == "MORNING") {
-                if (preferences.morningMedicationHour > 0) preferences.morningMedicationMinute else preferences.medicationMinute
-            } else {
-                if (preferences.eveningMedicationHour > 0) preferences.eveningMedicationMinute else preferences.medicationMinute
-            }
-        )
+        mutableStateOf(preferences.medicationMinute)
     }
     var customMedicationNote by remember(preferences) { mutableStateOf(preferences.customMedicationNote) }
 
@@ -283,52 +273,16 @@ fun AllergySettingsDialog(
                 if (pollenEnabled) {
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Text(
-                        text = "MORNING NOTIFICATION TIME",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.6f)
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val morningTimes = listOf(
-                        Pair(6, 0) to "06:00 AM",
-                        Pair(6, 30) to "06:30 AM",
-                        Pair(7, 0) to "07:00 AM",
-                        Pair(7, 30) to "07:30 AM",
-                        Pair(8, 0) to "08:00 AM",
-                        Pair(8, 30) to "08:30 AM"
-                    )
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        morningTimes.forEach { (timePair, label) ->
-                            val isSelected = (pollenHour == timePair.first && pollenMinute == timePair.second)
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) Color(0xFF10B981) else Color(0xFF334155))
-                                    .clickable {
-                                        pollenHour = timePair.first
-                                        pollenMinute = timePair.second
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = if (isSelected) Color.Black else Color.White,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                )
-                            }
+                    CustomAMPMTimePicker(
+                        selectedHour24 = pollenHour,
+                        selectedMinute = pollenMinute,
+                        themeColor = Color(0xFF10B981),
+                        textColor = Color(0xFF34D399),
+                        onTimeChanged = { hour, minute ->
+                            pollenHour = hour
+                            pollenMinute = minute
                         }
-                    }
+                    )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -535,111 +489,16 @@ fun AllergySettingsDialog(
                 if (medicationEnabled) {
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Schedule Segment (Morning vs Evening)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF0F172A))
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val schedules = listOf("MORNING" to "Morning Dose", "EVENING" to "Evening Dose")
-                        schedules.forEach { (timing, label) ->
-                            val isSelected = (medicationTiming == timing)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(42.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) Color(0xFF38BDF8) else Color.Transparent)
-                                    .clickable {
-                                        medicationTiming = timing
-                                        if (timing == "MORNING") {
-                                            if (medHour < 6 || medHour > 12) {
-                                                medHour = 8
-                                                medMinute = 0
-                                            }
-                                        } else {
-                                            if (medHour < 17 || medHour > 22) {
-                                                medHour = 20
-                                                medMinute = 0
-                                            }
-                                        }
-                                    }
-                                    .testTag("medication_schedule_${timing.lowercase()}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = if (isSelected) Color.Black else Color.White,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                )
-                            }
+                    CustomAMPMTimePicker(
+                        selectedHour24 = medHour,
+                        selectedMinute = medMinute,
+                        themeColor = Color(0xFF38BDF8),
+                        textColor = Color(0xFF7DD3FC),
+                        onTimeChanged = { hour, minute ->
+                            medHour = hour
+                            medMinute = minute
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = if (medicationTiming == "MORNING") "MORNING REMINDER TIME" else "EVENING REMINDER TIME",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.6f)
-                        )
                     )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val medTimes = if (medicationTiming == "MORNING") {
-                        listOf(
-                            Pair(7, 0) to "07:00 AM",
-                            Pair(7, 30) to "07:30 AM",
-                            Pair(8, 0) to "08:00 AM",
-                            Pair(8, 30) to "08:30 AM",
-                            Pair(9, 0) to "09:00 AM",
-                            Pair(9, 30) to "09:30 AM"
-                        )
-                    } else {
-                        listOf(
-                            Pair(18, 30) to "06:30 PM",
-                            Pair(19, 0) to "07:00 PM",
-                            Pair(19, 30) to "07:30 PM",
-                            Pair(20, 0) to "08:00 PM",
-                            Pair(20, 30) to "08:30 PM",
-                            Pair(21, 0) to "09:00 PM"
-                        )
-                    }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        medTimes.forEach { (timePair, label) ->
-                            val isSelected = (medHour == timePair.first && medMinute == timePair.second)
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) Color(0xFF38BDF8) else Color(0xFF334155))
-                                    .clickable {
-                                        medHour = timePair.first
-                                        medMinute = timePair.second
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = if (isSelected) Color.Black else Color.White,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                )
-                            }
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -727,11 +586,11 @@ fun AllergySettingsDialog(
                             medicationReminderEnabled = medicationEnabled,
                             medicationHour = medHour,
                             medicationMinute = medMinute,
-                            medicationTiming = medicationTiming,
-                            morningMedicationHour = if (medicationTiming == "MORNING") medHour else 0,
-                            morningMedicationMinute = if (medicationTiming == "MORNING") medMinute else 0,
-                            eveningMedicationHour = if (medicationTiming == "EVENING") medHour else 0,
-                            eveningMedicationMinute = if (medicationTiming == "EVENING") medMinute else 0,
+                            medicationTiming = "ONCE_DAILY",
+                            morningMedicationHour = medHour,
+                            morningMedicationMinute = medMinute,
+                            eveningMedicationHour = 0,
+                            eveningMedicationMinute = 0,
                             sensitivity = sensitivity,
                             locationScope = locationScope,
                             notifyAntihistamine = medicationEnabled,
@@ -758,6 +617,179 @@ fun AllergySettingsDialog(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun CustomAMPMTimePicker(
+    selectedHour24: Int,
+    selectedMinute: Int,
+    themeColor: Color = Color(0xFF10B981),
+    textColor: Color = Color(0xFF34D399),
+    onTimeChanged: (hour: Int, minute: Int) -> Unit
+) {
+    val isPm = selectedHour24 >= 12
+    val hour12 = if (selectedHour24 % 12 == 0) 12 else selectedHour24 % 12
+
+    var hourDropdownExpanded by remember { mutableStateOf(false) }
+    var minuteDropdownExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF0F172A))
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // HOUR SELECTOR (Dropdown)
+        Box(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF1E293B))
+                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
+                    .clickable { hourDropdownExpanded = true }
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = String.format("%02d", hour12),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = "Select Hour",
+                    tint = themeColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            DropdownMenu(
+                expanded = hourDropdownExpanded,
+                onDismissRequest = { hourDropdownExpanded = false },
+                modifier = Modifier.background(Color(0xFF1E293B))
+            ) {
+                (1..12).forEach { hr ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = String.format("%02d", hr),
+                                color = Color.White
+                            )
+                        },
+                        onClick = {
+                            val h24 = if (isPm) {
+                                if (hr == 12) 12 else hr + 12
+                            } else {
+                                if (hr == 12) 0 else hr
+                            }
+                            onTimeChanged(h24, selectedMinute)
+                            hourDropdownExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        // MINUTE SELECTOR (Dropdown)
+        Box(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF1E293B))
+                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
+                    .clickable { minuteDropdownExpanded = true }
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = String.format("%02d", selectedMinute),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = "Select Minute",
+                    tint = themeColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            DropdownMenu(
+                expanded = minuteDropdownExpanded,
+                onDismissRequest = { minuteDropdownExpanded = false },
+                modifier = Modifier.background(Color(0xFF1E293B))
+            ) {
+                listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55).forEach { min ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = String.format("%02d", min),
+                                color = Color.White
+                            )
+                        },
+                        onClick = {
+                            onTimeChanged(selectedHour24, min)
+                            minuteDropdownExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        // AM/PM Switch Selector
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF1E293B))
+                .padding(2.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(false to "AM", true to "PM").forEach { (pm, label) ->
+                val isPeriodSelected = (isPm == pm)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (isPeriodSelected) themeColor else Color.Transparent)
+                        .clickable {
+                            val h24 = if (pm) {
+                                if (hour12 == 12) 12 else hour12 + 12
+                            } else {
+                                if (hour12 == 12) 0 else hour12
+                            }
+                            onTimeChanged(h24, selectedMinute)
+                        }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = if (isPeriodSelected) Color.Black else Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+            }
         }
     }
 }
