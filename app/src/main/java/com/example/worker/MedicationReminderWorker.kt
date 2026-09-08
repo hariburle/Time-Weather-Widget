@@ -46,29 +46,27 @@ class MedicationReminderWorker(
         if (primaryCity != null) {
             try {
                 val weather = repository.fetchWeatherAndPollen(primaryCity, forceRefresh = false)
-
-                // USER REQUIREMENT: Only remind when pollen risk is above (or equal to) the configured threshold
-                val threshold = allergyConfig.sensitivity.minRiskLevel
-                val pollenRisk = weather.pollen.riskLevel
-                if (pollenRisk.ordinal < threshold.ordinal) {
-                    // Pollen level is below configured threshold, so do not remind of medication!
-                    return Result.success()
-                }
-
                 val medicationName = allergyConfig.customMedicationNote.ifBlank { "Antihistamine" }
 
-                PollenNotificationManager.showMedicationReminderNotification(
-                    context = context,
-                    city = primaryCity,
-                    pollen = weather.pollen,
-                    customMedication = medicationName
-                )
+                val lastNotified = allergyConfigEntity.lastMedicationNotifiedDate
+                if (lastNotified != todayDate) {
+                    PollenNotificationManager.showMedicationReminderNotification(
+                        context = context,
+                        city = primaryCity,
+                        pollen = weather.pollen,
+                        customMedication = medicationName
+                    )
 
-                database.allergyDao().updateLastMedicationNotified(todayDate)
+                    database.allergyDao().updateLastMedicationNotified(todayDate)
+                }
             } catch (_: Exception) {
                 // Ignore network errors
             }
         }
+
+        // Re-anchor schedule for tomorrow to prevent WorkManager execution drift
+        val medHour = if (allergyConfig.medicationHour > 0 || allergyConfig.medicationMinute > 0) allergyConfig.medicationHour else 8
+        scheduleDailyCheck(context, medHour, allergyConfig.medicationMinute)
 
         return Result.success()
     }
@@ -79,24 +77,24 @@ class MedicationReminderWorker(
 
         fun scheduleDailyCheck(context: Context, hour: Int = 8, minute: Int = 0) {
             val now = LocalDateTime.now()
-            var targetTime = now.with(LocalTime.of(hour, minute, 0))
-            if (now.isAfter(targetTime)) {
+            var targetTime = now.with(LocalTime.of(hour, minute, 0)).withNano(0)
+
+            if (!now.isBefore(targetTime)) {
                 targetTime = targetTime.plusDays(1)
             }
 
-            val initialDelayMinutes = Duration.between(now, targetTime).toMinutes().coerceAtLeast(1)
+            val initialDelayMillis = Duration.between(now, targetTime).toMillis().coerceAtLeast(1000)
 
             val workRequest = PeriodicWorkRequestBuilder<MedicationReminderWorker>(
                 24, TimeUnit.HOURS,
                 15, TimeUnit.MINUTES // Flex interval
             )
-                .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
+                .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
                 .build()
 
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
                 workRequest
             )
         }

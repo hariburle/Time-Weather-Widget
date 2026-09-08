@@ -14,12 +14,14 @@ import com.example.data.model.PollenRiskLevel
 import com.example.data.model.TimezoneCity
 import com.example.data.model.WeatherInfo
 import com.example.data.model.WidgetCustomization
+import com.example.worker.MedicationReminderWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -126,7 +128,23 @@ class WeatherRepository(private val context: Context) {
 
     suspend fun saveAllergyPreferences(prefs: com.example.data.model.AllergyAlertPreferences) = withContext(Dispatchers.IO) {
         val today = java.time.LocalDate.now().toString()
-        allergyDao.saveAllergyConfig(AllergyAlertEntity.fromDomain(prefs, today))
+        val existing = allergyDao.getAllergyConfigDirect()
+
+        val now = LocalTime.now()
+        val pollenTarget = LocalTime.of(prefs.pollenAlertHour, prefs.pollenAlertMinute)
+        val medHour = if (prefs.medicationHour > 0 || prefs.medicationMinute > 0) prefs.medicationHour else 8
+        val medTarget = LocalTime.of(medHour, prefs.medicationMinute)
+
+        // Reset notification date tracking if setting a new target time later today, so alert can fire today
+        val resetPollenNotified = if (pollenTarget.isAfter(now)) "" else (existing?.lastPollenNotifiedDate ?: "")
+        val resetMedNotified = if (medTarget.isAfter(now)) "" else (existing?.lastMedicationNotifiedDate ?: "")
+
+        val updatedEntity = AllergyAlertEntity.fromDomain(prefs, today).copy(
+            lastNotifiedDate = existing?.lastNotifiedDate ?: "",
+            lastPollenNotifiedDate = resetPollenNotified,
+            lastMedicationNotifiedDate = resetMedNotified
+        )
+        allergyDao.saveAllergyConfig(updatedEntity)
 
         // Schedule Morning Pollen Forecast Alert
         if (prefs.pollenAlertEnabled || prefs.enabled) {
@@ -137,9 +155,7 @@ class WeatherRepository(private val context: Context) {
 
         // Schedule Daily Medication Reminder
         if (prefs.medicationReminderEnabled || prefs.notifyAntihistamine) {
-            val medHour = prefs.medicationHour
-            val medMin = prefs.medicationMinute
-            com.example.worker.MedicationReminderWorker.scheduleDailyCheck(context, medHour, medMin)
+            MedicationReminderWorker.scheduleDailyCheck(context, medHour, prefs.medicationMinute)
         } else {
             com.example.worker.MedicationReminderWorker.cancel(context)
         }
