@@ -2,8 +2,8 @@ package com.example.worker
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.local.AppDatabase
@@ -101,16 +101,13 @@ class PollenAlertWorker(
 
             val initialDelayMillis = Duration.between(now, targetTime).toMillis().coerceAtLeast(1000)
 
-            val workRequest = PeriodicWorkRequestBuilder<PollenAlertWorker>(
-                24, TimeUnit.HOURS,
-                15, TimeUnit.MINUTES // Flex interval
-            )
+            val workRequest = OneTimeWorkRequestBuilder<PollenAlertWorker>()
                 .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                ExistingWorkPolicy.REPLACE,
                 workRequest
             )
         }

@@ -75,27 +75,20 @@ object PollenNotificationManager {
     ): Pair<String, String> {
         val month = LocalDate.now().monthValue
         val isDallas = city.name.contains("Dallas", ignoreCase = true)
-        val isHome = city.isHomeLocation
+        val locationPrefix = if (city.isHomeLocation) "${city.name} (Home)" else city.name
 
-        val locationPrefix = if (isHome) "Home (${city.name})" else city.name
-
-        // Seasonal intelligence
         val title: String
         val body: String
 
         if (isDallas && month in 8..10) {
-            // Dallas September Fall Ragweed peak
-            title = "🌿 High Fall Ragweed in $locationPrefix"
-            body = "Ragweed is elevated (${pollen.ragweedPollen.toInt()} µg/m³). Peak pollen levels occur this morning. Keep windows closed."
+            title = "🌿 High Ragweed • $locationPrefix"
+            body = "Ragweed is elevated (${pollen.ragweedPollen.toInt()} µg/m³). AQI: ${pollen.usAqi}."
         } else if (isDallas && (month == 1 || month == 2 || month == 12)) {
-            // Dallas February Winter Mountain Cedar peak
-            title = "🌲 High Winter Cedar in $locationPrefix"
-            body = "Mountain Cedar tree pollen is surging (${pollen.treePollen.toInt()} µg/m³). Take precautions before morning outdoor exposure."
+            title = "🌲 High Cedar • $locationPrefix"
+            body = "Mountain Cedar is elevated (${pollen.treePollen.toInt()} µg/m³). AQI: ${pollen.usAqi}."
         } else {
-            // General / Visiting location
-            val dominant = pollen.dominantPollen
-            title = "🌿 Morning Pollen: $dominant in $locationPrefix"
-            body = "${pollen.riskLevel.label} allergy risk today ($dominant count is elevated). AQI is ${pollen.usAqi}."
+            title = "🌿 ${pollen.riskLevel.label} Pollen • $locationPrefix"
+            body = "${pollen.dominantPollen} is dominant. AQI: ${pollen.usAqi}."
         }
 
         return Pair(title, body)
@@ -117,7 +110,7 @@ object PollenNotificationManager {
         createNotificationChannels(context)
 
         val (adviceTitle, body) = generateAllergyAdvice(city, pollen, customMedication)
-        val finalTitle = if (isTest) "[Morning Pollen Test] $adviceTitle" else adviceTitle
+        val finalTitle = if (isTest) "[Test] $adviceTitle" else adviceTitle
 
         // Tap Intent -> Opens MainScreen to Pollen tab
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -145,12 +138,7 @@ object PollenNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val bigText = "$body\n\n" +
-                "📍 Location: ${city.name}\n" +
-                "🍃 Dominant: ${pollen.dominantPollen} (Risk: ${pollen.riskLevel.label})\n" +
-                "💨 Air Quality AQI: ${pollen.usAqi} (PM2.5: ${pollen.pm25})\n" +
-                "🌲 Tree: ${pollen.treePollen.toInt()} µg/m³ | 🌾 Grass: ${pollen.grassPollen.toInt()} µg/m³ | 🍂 Ragweed: ${pollen.ragweedPollen.toInt()} µg/m³\n" +
-                "💡 ${pollen.riskLevel.advice}"
+        val bigText = "$body\n${pollen.riskLevel.advice}"
 
         val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_POLLEN_ID)
             .setSmallIcon(R.drawable.ic_pollen_notification)
@@ -162,13 +150,8 @@ object PollenNotificationManager {
             .setAutoCancel(true)
             .setContentIntent(openAppPendingIntent)
             .addAction(
-                R.drawable.ic_widget_refresh,
-                "📊 View Pollen Radar",
-                openAppPendingIntent
-            )
-            .addAction(
                 R.drawable.ic_pollen_notification,
-                "💊 Meds Taken",
+                "✓ Meds Taken",
                 markTakenPendingIntent
             )
 
@@ -197,9 +180,9 @@ object PollenNotificationManager {
 
         createNotificationChannels(context)
 
-        val medicationLabel = customMedication.ifBlank { "Antihistamine" }
-        val title = if (isTest) "[Med Reminder Test] 💊 Time to take your $medicationLabel" else "💊 Time to take your $medicationLabel"
-        val body = "Daily medication reminder for ${city.name}. Protect yourself against ${pollen.dominantPollen.lowercase()} today."
+        val medicationLabel = customMedication.ifBlank { "Allergy Medication" }
+        val title = if (isTest) "[Test] 💊 Time for your $medicationLabel" else "💊 Time for your $medicationLabel"
+        val body = "${pollen.riskLevel.label} pollen in ${city.name} (${pollen.dominantPollen})."
 
         // Tap Intent -> Opens MainScreen
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -240,10 +223,7 @@ object PollenNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val bigText = "💊 Daily Dose: $medicationLabel\n" +
-                "📍 Location: ${city.name}\n" +
-                "🍃 Today's Allergen Level: ${pollen.riskLevel.label} (${pollen.dominantPollen})\n\n" +
-                "Taking your medication before morning pollen peaks helps block histamine receptors and prevent sneezing, congestion, & itchy eyes."
+        val bigText = "$body\nTake your dose before heading out today."
 
         val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_MEDICATION_ID)
             .setSmallIcon(R.drawable.ic_pollen_notification)
@@ -256,7 +236,7 @@ object PollenNotificationManager {
             .setContentIntent(openAppPendingIntent)
             .addAction(
                 R.drawable.ic_pollen_notification,
-                "✓ Mark as Taken",
+                "✓ Taken",
                 markTakenPendingIntent
             )
             .addAction(
